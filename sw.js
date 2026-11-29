@@ -2,7 +2,7 @@
    - Cangkang aplikasi (HTML/CSS/JS/ikon) di-cache → aplikasi terbuka cepat dan tetap terbuka saat offline.
    - Permintaan ke Google Apps Script (POST) TIDAK PERNAH dicegat/di-cache: data & kunci jawaban selalu dari server.
    - Naikkan VERSI setiap kali Anda menerbitkan pembaruan agar cache lama dibuang. */
-const VERSI = 'tka-v52';
+const VERSI = 'tka-v89';
 const SHELL = ['./', './index.html', './css/style.css', './js/config.js', './js/ui.js', './js/api.js', './js/app.js', './js/siswa.js', './js/guru.js', './js/admin.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
@@ -29,10 +29,17 @@ self.addEventListener('fetch', e => {
     return;
   }
   // config.js: jaringan dulu (agar perubahan URL backend langsung berlaku)
+  // API (manifest desktop): selalu dari jaringan, jangan disimpan cache
+  if (url.pathname.indexOf('/api/') > -1) return;
   if (url.pathname.endsWith('/js/config.js')) {
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSI).then(c => c.put(req, cp)); return r; }).catch(() => caches.match(req)));
     return;
   }
-  // Aset statis: stale-while-revalidate
+  // Berkas aplikasi (HTML/CSS/JS): jaringan dulu, agar pembaruan langsung tampil; cache hanya cadangan saat offline
+  if (/\.(css|js|html|json)$/.test(url.pathname) || url.pathname.endsWith('/')) {
+    e.respondWith(fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSI).then(c => c.put(req, cp)); } return r; }).catch(() => caches.match(req)));
+    return;
+  }
+  // Aset statis (ikon, gambar): stale-while-revalidate
   e.respondWith(caches.open(VERSI).then(c => c.match(req).then(hit => { const net = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => hit); return hit || net; })));
 });
