@@ -86,7 +86,7 @@
         '<div class="sh-h"><h3>Diagnostik topik</h3></div>' +
         '<div class="sh-card sh-diag">' + ((b.diag || []).length
           ? b.diag.slice(0, 5).map(d => '<div class="sh-bar"><span>' + esc(d.topik) + '</span>' + U.bar(d.pct) + '<b>' + Math.round(d.pct) + '%</b></div>').join('')
-          : '<div class="sh-diag-kosong">' + I('insights') + '<div><b>Belum ada data</b><span>Selesaikan ujian untuk melihat topik yang perlu diperkuat.</span></div></div>') + '</div>';
+          : U.empty('insights', 'Belum ada data', 'Selesaikan ujian untuk melihat topik yang perlu diperkuat.')) + '</div>';
 
       c.root.innerHTML = '<div class="sh">' +
         '<header class="sh-top sh-in"><div><div class="sh-hi">Halo, ' + esc(String(p.nama || '').split(' ')[0]) + ' 👋</div>' +

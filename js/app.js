@@ -27,53 +27,7 @@
   function loadAuth() {
     try { return JSON.parse(localStorage.getItem(AUTH) || sessionStorage.getItem(AUTH)); } catch (e) { return null; }
   }
-  // Nama aplikasi saat dipasang (PWA) & judul tab mengikuti Judul aplikasi di pengaturan admin
-  let _pwaJudul = '', _pwaBlob = '';
-  let _pwaTema = '', _pwaLogo = '';
-  async function applyPwaName(tema) {
-    const j = String((S.setting || {}).judul_aplikasi || '').trim();
-    const logo = /^https:\/\//i.test((S.setting || {}).logo_url || '') ? S.setting.logo_url : '';
-    if (!j || (j === _pwaJudul && tema === _pwaTema && logo === _pwaLogo)) return;
-    _pwaJudul = j; _pwaTema = tema; _pwaLogo = logo;
-    document.title = j;
-    const ap = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (ap) ap.setAttribute('content', j.slice(0, 12));
-    // Desktop: pakai manifest.json dengan alamat tetap agar tombol Update dari Chrome bisa membacanya.
-    // Manifest berbentuk blob hanya dipakai di HP (pemasangan baru), karena alamat blob tidak tetap.
-    if (matchMedia('(pointer:fine)').matches && innerWidth > 820) {
-      // Desktop: /api/manifest (Vercel, nama dinamis & alamat tetap). Jika tidak tersedia (mis. GitHub Pages), pakai manifest.json.
-      const lk = document.querySelector('link[rel="manifest"]');
-      let href = 'manifest.json';
-      try { if ((await fetch(new URL('api/manifest', document.baseURI), { cache: 'no-cache' })).ok) href = 'api/manifest'; } catch (e) {}
-      if (lk && lk.getAttribute('href') !== href) lk.setAttribute('href', href);
-      return;
-    }
-    try {
-      const base = document.baseURI, m = await (await fetch(new URL('manifest.json', base), { cache: 'no-cache' })).json();
-      const idAsli = new URL(m.id || './', base).href;   // id tetap: aplikasi yang sudah terpasang tetap dikenali
-      m.name = j; m.short_name = j.slice(0, 12);
-      m.theme_color = tema; m.background_color = tema;   // warna area navigasi bawah HP mengikuti halaman
-      m.id = idAsli; m.start_url = new URL(m.start_url || './index.html', base).href; m.scope = new URL(m.scope || './', base).href;
-      (m.icons || []).forEach(ic => { ic.src = new URL(ic.src, base).href; });
-      // Logo dari pengaturan admin dipakai sebagai ikon aplikasi (berlaku saat dipasang)
-      if (logo) m.icons = [{ src: logo, sizes: '192x192', purpose: 'any' }, { src: logo, sizes: '512x512', purpose: 'any' }];
-      const url = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
-      const lama = _pwaBlob; _pwaBlob = url;
-      const link = document.querySelector('link[rel="manifest"]'); if (link) link.setAttribute('href', url);
-      if (lama) setTimeout(() => URL.revokeObjectURL(lama), 60000);
-    } catch (e) {}
-  }
-  function applyWarnaUI() {
-    const st = S.setting || {}, root = document.documentElement.style, ok = v => /^#[0-9a-f]{6}$/i.test(v || '');
-    if (ok(st.warna_login)) root.setProperty('--lg', st.warna_login.toLowerCase()); else root.removeProperty('--lg');
-    if (ok(st.warna_sidebar)) root.setProperty('--sb', st.warna_sidebar.toLowerCase()); else root.removeProperty('--sb');
-    // Warna area status bar (HP) = warna halaman yang sedang tampil: login atau menu samping
-    const meta = document.querySelector('meta[name="theme-color"]');
-    const warnaTampil = (!S.user ? (ok(st.warna_login) ? st.warna_login : '#1e3a5f') : (ok(st.warna_sidebar) ? st.warna_sidebar : '#1e3a5f')).toLowerCase();
-    if (meta) meta.setAttribute('content', warnaTampil);
-    document.documentElement.style.backgroundColor = !S.user ? warnaTampil : '';   // login: warna login; halaman dalam: latar biasa
-    applyPwaName(warnaTampil);
-  }
-  function pubSetting(s) { if (s) { S.setting = Object.assign(S.setting, s); try { localStorage.setItem(PUB, JSON.stringify(S.setting)); } catch (e) {} applyWarnaUI(); } }
+  function pubSetting(s) { if (s) { S.setting = Object.assign(S.setting, s); try { localStorage.setItem(PUB, JSON.stringify(S.setting)); } catch (e) {} } }
   TKA.logout = function (silent) {
     if (A.token && !silent) A.call('auth.logout').catch(() => {});
     C.clearUser();
@@ -96,12 +50,11 @@
   function showLogin(msg) {
     started = false; TKA.hideSplash(5000);
     try { Object.assign(S.setting, JSON.parse(localStorage.getItem(PUB) || '{}')); } catch (e) {}
-    applyWarnaUI();
     const st = S.setting, nm = st.nama_sekolah || 'Simulasi TKA';
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone;
     document.getElementById('app').innerHTML =
       '<div class="and"><header class="and-top">' + U.logoEl(S.setting.logo_url, '68px') + '' +
-      '<h1>' + esc(st.judul_aplikasi || 'SIMULASI TKA') + '</h1><p id="lsub">' + esc(nm) + (st.tahun_ajaran ? ' · ' + esc(st.tahun_ajaran) : '') + '</p></header>' +
+      '<h1>SIMULASI TKA</h1><p id="lsub">' + esc(nm) + (st.tahun_ajaran ? ' · ' + esc(st.tahun_ajaran) : '') + '</p></header>' +
       '<main class="and-sheet"><div class="seg" id="lseg"><button data-a="l_role" data-r="siswa" class="on">Siswa</button><button data-a="l_role" data-r="guru">Pengawas</button><button data-a="l_role" data-r="admin">Admin</button></div>' +
       '<div id="lerr" class="alert err hide"></div><div class="col g16" id="lform"></div>' +
       '<div class="and-pwa hide" id="pwa">' + I('install_mobile') + '<div class="grow"><b>Pasang aplikasi</b><div class="xs muted">Buka cepat dari layar utama dan tetap bisa dipakai saat offline.</div></div><button class="btn sm" data-a="l_install">Pasang</button></div>' +
@@ -111,12 +64,11 @@
     loginForm('siswa');
     if (TKA.installEvt && !matchMedia('(display-mode: standalone)').matches) showPwa(true);
     // "bangunkan" server Apps Script sejak halaman login terbuka (mengurangi cold start saat menekan Masuk)
-    A.call('ping', {}, { read: true, retry: 1 }).then(j => { pubSetting(j.setting); const hh = document.querySelector('.and-top h1'); if (hh) hh.textContent = j.setting.judul_aplikasi || 'SIMULASI TKA'; const spT = document.getElementById('spTitle'); if (spT && j.setting.judul_aplikasi) spT.textContent = j.setting.judul_aplikasi; const spL = document.getElementById('spLogo'); if (spL && /^https:\/\//i.test(j.setting.logo_url || '')) spL.src = j.setting.logo_url; const e = $('#lsub'); if (e) e.textContent = (j.setting.nama_sekolah || '') + (j.setting.tahun_ajaran ? ' · ' + j.setting.tahun_ajaran : ''); }).catch(() => {});
+    A.call('ping', {}, { read: true, retry: 1 }).then(j => { pubSetting(j.setting); const e = $('#lsub'); if (e) e.textContent = (j.setting.nama_sekolah || '') + (j.setting.tahun_ajaran ? ' · ' + j.setting.tahun_ajaran : ''); }).catch(() => {});
   }
   function showPwa(on) { const b = $('#pwa'); if (b) b.classList.toggle('hide', !on); }
   TKA.actions.l_install = async () => {
-    const e = TKA.installEvt;
-    if (!e) { U.toast('Pasang lewat ikon pasang di alamat browser, atau menu ⋮ → Instal aplikasi.', 'ok', 6000); return; }
+    const e = TKA.installEvt; if (!e) return;
     e.prompt();
     const r = await e.userChoice.catch(() => null);
     TKA.installEvt = null; showPwa(false);
@@ -183,7 +135,7 @@
         '<nav class="bnav">' + links.map(l => '<a href="#/' + l[0] + '" data-nav="' + l[0] + '">' + I(l[1]) + '<span>' + l[2].replace('Daftar ', '') + '</span></a>').join('') + '</nav>';
     } else {
       const sub = role === 'admin' ? 'Panel Administrator' : 'Portal Guru & Pengawas';
-      app.innerHTML = '<aside class="side" id="side"><div class="brand">' + U.logoEl(S.setting.logo_url, '38px') + '<div>' + esc(S.setting.judul_aplikasi || 'SIMULASI TKA') + '<small>' + sub + '</small></div></div>' +
+      app.innerHTML = '<aside class="side" id="side"><div class="brand">' + U.logoEl(S.setting.logo_url, '38px') + '<div>SIMULASI TKA<small>' + sub + '</small></div></div>' +
         '<nav>' + links.map(l => '<a href="#/' + l[0] + '" data-nav="' + l[0] + '">' + I(l[1]) + '<span>' + l[2] + '</span></a>').join('') + '</nav>' +
         '<div class="foot"><button data-a="logout">' + I('logout') + 'Keluar</button></div></aside><div class="scrim" id="scrim" data-a="menu"></div>' +
         '<div class="stf"><div class="sbar"><button class="ibtn menu" data-a="menu" aria-label="Menu">' + I('menu') + '</button><div class="grow"><b>' + esc(nm) + '</b><span class="sm muted hm2"> · ' + esc(S.setting.tahun_ajaran || '') + '</span></div>' +
@@ -219,7 +171,6 @@
   }
   TKA.go = p => { const h = '#/' + p; if (location.hash === h) route(); else location.hash = h; };
   async function route() {
-    applyWarnaUI();
     if (!S.user || !started) return;
     const my = ++rid;
     if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
