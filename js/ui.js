@@ -114,7 +114,7 @@
   U.confirm = (msg, o) => new Promise(res => {
     o = o || {};
     const h = U.modal({ title: o.title || 'Konfirmasi', body: '<p>' + msg + '</p>', noclose: true, nofocus: true,
-      footer: '<button class="btn sec" data-a="m_no">' + (o.no || 'Batal') + '</button><button class="btn ' + (o.danger ? 'danger' : '') + '" data-a="m_yes">' + (o.ok || 'Ya, lanjutkan') + '</button>' });
+      footer: '<button class="btn sec" data-a="m_no">' + (o.no || 'Batal') + '</button><button class="btn ' + (o.danger ? 'danger' : (o.brand ? 'brand' : '')) + '" data-a="m_yes">' + (o.ok || 'Ya, lanjutkan') + '</button>' });
     h.onClose = () => res(false);
     h.el.addEventListener('click', e => {
       const b = e.target.closest('[data-a]'); if (!b) return;

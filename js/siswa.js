@@ -36,6 +36,25 @@
   }
 
   // ------------------------------------------------------------ Beranda
+  // Teks berjalan motivasi untuk siswa (diatur admin di Pengaturan → Teks berjalan)
+  // Kalimat bawaan dipakai bila pengaturan dari server belum memuat kunci teks (misalnya backend belum diterapkan ulang)
+  const TEKS_BAWAAN = [
+    'Setiap soal yang kamu kerjakan adalah langkah menuju kemampuanmu yang lebih baik.',
+    'Percaya pada prosesmu, sedikit demi sedikit kamu pasti berkembang.',
+    'Jangan takut salah, kesalahan adalah guru terbaik untuk belajar.',
+    'Fokus, tenang, dan kerjakan dengan jujur. Hasilmu adalah cerminan usahamu.',
+    'Sudah siap? Kerjakan dengan sungguh-sungguh dan percaya diri!'
+  ];
+  function teksBerjalanHtml() {
+    const aktif = S.setting.teks_aktif === undefined ? '1' : String(S.setting.teks_aktif);
+    if (aktif === '0') return '';
+    const sumber = S.setting.teks_kalimat === undefined || S.setting.teks_kalimat === null ? TEKS_BAWAAN.join('\n') : String(S.setting.teks_kalimat);
+    const baris = sumber.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!baris.length) return '';
+    const kecepatan = Math.min(90, Math.max(10, Number(S.setting.teks_kecepatan) || 24));
+    const grup = '<span class="tb-grup">' + baris.map(l => '<span class="tb-item">' + esc(l) + '</span>').join('') + '</span>';
+    return '<div class="tb" role="marquee" aria-label="Teks berjalan"><div class="tb-run" style="animation-duration:' + kecepatan + 's">' + grup + grup + '</div></div>';
+  }
   TKA.route('siswa', 'beranda', function (c) {
     c.live();
     const draw = () => {
@@ -86,9 +105,9 @@
         '<div class="sh-h"><h3>Diagnostik topik</h3></div>' +
         '<div class="sh-card sh-diag">' + ((b.diag || []).length
           ? b.diag.slice(0, 5).map(d => '<div class="sh-bar"><span>' + esc(d.topik) + '</span>' + U.bar(d.pct) + '<b>' + Math.round(d.pct) + '%</b></div>').join('')
-          : U.empty('insights', 'Belum ada data', 'Selesaikan ujian untuk melihat topik yang perlu diperkuat.')) + '</div>';
+          : '<div class="sh-diag-kosong">' + I('insights') + '<div><b>Belum ada data</b><div class="xs muted">Selesaikan ujian untuk melihat topik yang perlu diperkuat.</div></div></div>') + '</div>';
 
-      c.root.innerHTML = '<div class="sh">' +
+      c.root.innerHTML = '<div class="sh">' + teksBerjalanHtml() +
         '<header class="sh-top sh-in"><div><div class="sh-hi">Halo, ' + esc(String(p.nama || '').split(' ')[0]) + ' 👋</div>' +
         '<div class="sh-sub">' + esc((p.kelas ? p.kelas + ' · ' : '') + ((S.setting && S.setting.tahun_ajaran) || '')) + '</div></div>' +
         '<span class="sh-pill" title="Rata-rata skor (skala 100)">★ ' + (rs.rata || 0) + '</span></header>' +

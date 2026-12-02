@@ -5,6 +5,39 @@
   const AUTH = 'tka:auth', PUB = 'tka:pub';
   let cleanup = null, rid = 0, started = false;
 
+  // Tema yang bisa diatur admin (Pengaturan → Tampilan). Bawaan = tampilan semula.
+  TKA.TEMA = {
+    bawaan: '#1e3a5f',
+    hadir: [{ key: 'hero_a', label: 'Header biru: warna awal', def: '#1d4ed8' }, { key: 'hero_b', label: 'Header: warna akhir', def: '#60a5fa' }, { key: 'tombol_a', label: 'Tombol Simpan dan tautan: warna awal', def: '#1d4ed8' }, { key: 'tombol_b', label: 'Tombol Simpan: warna akhir', def: '#3b82f6' }, { key: 'hadir', label: 'Ikon Hadir', def: '#16a34a' }, { key: 'sakit', label: 'Ikon Sakit', def: '#2563eb' }, { key: 'terlambat', label: 'Ikon Terlambat', def: '#f59e0b' }, { key: 'tidak', label: 'Ikon Tidak hadir', def: '#dc2626' }, { key: 'belum', label: 'Ikon Belum diisi', def: '#64748b' }],
+    dg: [
+      { id: 'soal', label: 'Total soal', ikon: 'quiz', tip: 'Kartu statistik dashboard', tipe: 'stat', def: '#7c3aed' },
+      { id: 'paket', label: 'Paket terpublikasi', ikon: 'inventory_2', tip: 'Kartu statistik dashboard', tipe: 'stat', def: '#2563eb' },
+      { id: 'berlangsung', label: 'Ujian berlangsung', ikon: 'monitor_heart', tip: 'Kartu statistik dashboard', tipe: 'stat', def: '#059669' },
+      { id: 'rata', label: 'Rata-rata skor', ikon: 'trending_up', tip: 'Kartu statistik dashboard', tipe: 'stat', def: '#e11d48' },
+      { id: 'buat_jadwal', label: 'Buat jadwal', ikon: 'event', tip: 'Menu ikon dashboard', tipe: 'ikon', def: '#d97706' },
+      { id: 'monitoring', label: 'Monitoring', ikon: 'monitor_heart', tip: 'Menu ikon dashboard', tipe: 'ikon', def: '#e11d48' },
+      { id: 'pengawasan', label: 'Pengawasan', ikon: 'how_to_reg', tip: 'Menu ikon dashboard (membuka halaman Pengawasan)', tipe: 'ikon', def: '#64748b' },
+      { id: 'laporan', label: 'Laporan', ikon: 'description', tip: 'Menu ikon dashboard', tipe: 'ikon', def: '#059669' },
+      { id: 'kartu', label: 'Kartu pengawasan', tip: 'Kartu biru di halaman Pengawasan. Warna = latar kartu.', tipe: 'latar', def: '#3730a3' }
+    ]
+  };
+  TKA.dgJudul = id => { const it = TKA.TEMA.dg.filter(x => x.id === id)[0]; return String(S.setting['dgj_' + id] || '').trim() || (it ? it.label : id); };
+  TKA.dgIkon = id => { const it = TKA.TEMA.dg.filter(x => x.id === id)[0]; return String(S.setting['dgi_' + id] || '').trim() || (it && it.ikon) || 'help'; };
+  const HEX = /^#[0-9a-f]{6}$/i;
+  TKA.warnaValid = v => (HEX.test(v || '') ? v : '');
+  TKA.warnaDg = id => { const it = TKA.TEMA.dg.filter(x => x.id === id)[0]; return TKA.warnaValid(S.setting['dgw_' + id]) || (it ? it.def : '#1e3a5f'); };
+  TKA.dgTampil = id => String(S.setting['dgv_' + id]) !== '0';
+  TKA.judulApp = () => S.setting.judul_aplikasi || 'SIMULASI TKA';
+  TKA.wh = (k, def) => TKA.warnaValid(S.setting['wh_' + k]) || def;
+  // Warna login dan menu samping lewat variabel CSS agar langsung berlaku di semua halaman.
+  TKA.applyTheme = function () {
+    const r = document.documentElement.style;
+    r.setProperty('--brand-login', TKA.warnaValid(S.setting.warna_login) || TKA.TEMA.bawaan);
+    r.setProperty('--brand-side', TKA.warnaValid(S.setting.warna_sidebar) || TKA.TEMA.bawaan);
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute('content', TKA.warnaValid(S.setting.warna_sidebar) || TKA.TEMA.bawaan);
+  };
+
   // ------------------------------------------------------------ splash
   const splashT0 = Date.now();
   // minMs: lama splash ditampilkan sejak aplikasi dibuka (halaman masuk = 5 detik; sudah masuk = langsung hilang).
@@ -27,7 +60,7 @@
   function loadAuth() {
     try { return JSON.parse(localStorage.getItem(AUTH) || sessionStorage.getItem(AUTH)); } catch (e) { return null; }
   }
-  function pubSetting(s) { if (s) { S.setting = Object.assign(S.setting, s); try { localStorage.setItem(PUB, JSON.stringify(S.setting)); } catch (e) {} } }
+  function pubSetting(s) { if (s) { S.setting = Object.assign(S.setting, s); try { localStorage.setItem(PUB, JSON.stringify(S.setting)); } catch (e) {} TKA.applyTheme(); } }
   TKA.logout = function (silent) {
     if (A.token && !silent) A.call('auth.logout').catch(() => {});
     C.clearUser();
@@ -40,9 +73,11 @@
   A.onAuthFail = () => { if (S.user) TKA.logout(true); };
 
   // ------------------------------------------------------------ boot
+  // Data boot tidak memuat pengaturan; pengaturan diambil dari ping (dikirim bersamaan agar selalu terbaru)
   TKA.refreshBoot = async function () {
-    const j = await A.call('boot', {}, { read: true });
+    const [j, p] = await Promise.all([A.call('boot', {}, { read: true }), A.call('ping', {}, { read: true, retry: 1 }).catch(() => null)]);
     S.boot = j; C.set('boot', j); pubSetting(j.setting);
+    if (p && p.setting) pubSetting(p.setting);
     return j;
   };
 
@@ -50,32 +85,55 @@
   function showLogin(msg) {
     started = false; TKA.hideSplash(5000);
     try { Object.assign(S.setting, JSON.parse(localStorage.getItem(PUB) || '{}')); } catch (e) {}
+    TKA.applyTheme();
     const st = S.setting, nm = st.nama_sekolah || 'Simulasi TKA';
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone;
     document.getElementById('app').innerHTML =
       '<div class="and"><header class="and-top">' + U.logoEl(S.setting.logo_url, '68px') + '' +
-      '<h1>SIMULASI TKA</h1><p id="lsub">' + esc(nm) + (st.tahun_ajaran ? ' · ' + esc(st.tahun_ajaran) : '') + '</p></header>' +
+      '<h1>' + esc(TKA.judulApp()) + '</h1><p id="lsub">' + esc(nm) + (st.tahun_ajaran ? ' · ' + esc(st.tahun_ajaran) : '') + '</p></header>' +
       '<main class="and-sheet"><div class="seg" id="lseg"><button data-a="l_role" data-r="siswa" class="on">Siswa</button><button data-a="l_role" data-r="guru">Pengawas</button><button data-a="l_role" data-r="admin">Admin</button></div>' +
       '<div id="lerr" class="alert err hide"></div><div class="col g16" id="lform"></div>' +
-      '<div class="and-pwa hide" id="pwa">' + I('install_mobile') + '<div class="grow"><b>Pasang aplikasi</b><div class="xs muted">Buka cepat dari layar utama dan tetap bisa dipakai saat offline.</div></div><button class="btn sm" data-a="l_install">Pasang</button></div>' +
-      (ios ? '<p class="xs muted tc">Di iPhone: ketuk Bagikan lalu <b>Tambah ke Layar Utama</b>.</p>' : '') +
-      '<div class="links"><button data-a="h_tertib">' + I('gavel', 'sm') + 'Tata tertib</button><button data-a="h_bantuan">' + I('help', 'sm') + 'Bantuan</button><button data-a="h_uji">' + I('devices', 'sm') + 'Uji perangkat</button></div></main></div>';
+      (pwaIos() ? '<p class="xs muted tc" style="margin:0">Di iPhone: ketuk Bagikan lalu <b>Tambah ke Layar Utama</b>.</p>' : '') + '<div class="links"><button data-a="h_tertib">' + I('gavel', 'sm') + 'Tata tertib</button><button data-a="h_bantuan">' + I('help', 'sm') + 'Bantuan</button><button data-a="h_uji">' + I('devices', 'sm') + 'Uji perangkat</button></div></main></div>';
     if (msg) lerr(msg);
     loginForm('siswa');
-    if (TKA.installEvt && !matchMedia('(display-mode: standalone)').matches) showPwa(true);
+    pwaRefresh();
     // "bangunkan" server Apps Script sejak halaman login terbuka (mengurangi cold start saat menekan Masuk)
     A.call('ping', {}, { read: true, retry: 1 }).then(j => { pubSetting(j.setting); const e = $('#lsub'); if (e) e.textContent = (j.setting.nama_sekolah || '') + (j.setting.tahun_ajaran ? ' · ' + j.setting.tahun_ajaran : ''); }).catch(() => {});
   }
-  function showPwa(on) { const b = $('#pwa'); if (b) b.classList.toggle('hide', !on); }
+  // Kartu "Pasang aplikasi" untuk desktop dan HP. Tombol Pasang hanya tampil bila browser mengizinkan pemasangan langsung;
+  // jika tidak (Safari, Firefox, iPhone), kartu memberi petunjuk sesuai perangkat.
+  function pwaStandalone() { return matchMedia('(display-mode: standalone)').matches || !!navigator.standalone; }
+  function pwaIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent) && !pwaStandalone(); }
+  function pwaPerangkat() {
+    const ua = navigator.userAgent;
+    return (/iphone|ipad|ipod|android|mobile/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) ? 'hp' : 'desktop';
+  }
+  function pwaPetunjuk() {
+    const ua = navigator.userAgent;
+    if (/iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'Di iPhone atau iPad: ketuk ikon Bagikan di Safari, lalu pilih Tambah ke Layar Utama.';
+    if (/android/i.test(ua)) return 'Di Android: buka menu browser (titik tiga), lalu pilih Tambahkan ke layar utama atau Instal aplikasi.';
+    if (/edg|chrome|chromium/i.test(ua)) return 'Di komputer: klik ikon pasang di bilah alamat, atau menu titik tiga lalu pilih Instal Simulasi TKA.';
+    if (/safari/i.test(ua)) return 'Di Mac: pilih menu File lalu Tambahkan ke Dock.';
+    return 'Untuk memasang di komputer, gunakan Chrome atau Edge.';
+  }
+  function pwaRefresh() {
+    const card = document.getElementById('pwa'); if (!card) return;
+    if (TKA.installed || pwaStandalone()) { card.classList.add('hide'); return; }
+    card.classList.remove('hide');
+    const btn = card.querySelector('[data-a="l_install"]'), teks = document.getElementById('pwaTeks');
+    if (TKA.installEvt) { if (btn) btn.classList.remove('hide'); if (teks) teks.textContent = 'Buka cepat dari layar utama dan tetap bisa dipakai saat offline.'; }
+    else { if (btn) btn.classList.add('hide'); if (teks) teks.textContent = pwaPetunjuk(); }
+  }
+  function showPwa(on) { if (on) pwaRefresh(); else { const b = document.getElementById('pwa'); if (b) b.classList.add('hide'); } }
   TKA.actions.l_install = async () => {
     const e = TKA.installEvt; if (!e) return;
     e.prompt();
     const r = await e.userChoice.catch(() => null);
-    TKA.installEvt = null; showPwa(false);
-    if (r && r.outcome === 'accepted') U.toast('Aplikasi sedang dipasang.', 'ok');
+    TKA.installEvt = null;
+    if (r && r.outcome === 'accepted') { TKA.installed = true; U.toast('Aplikasi sedang dipasang.', 'ok'); }
+    pwaRefresh();
   };
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); TKA.installEvt = e; if (!started) showPwa(true); });
-  window.addEventListener('appinstalled', () => { TKA.installEvt = null; showPwa(false); U.toast('Aplikasi sudah terpasang di perangkat Anda.', 'ok', 4000); });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); TKA.installEvt = e; if (!started) pwaRefresh(); });
+  window.addEventListener('appinstalled', () => { TKA.installEvt = null; TKA.installed = true; pwaRefresh(); U.toast('Aplikasi sudah terpasang di perangkat Anda.', 'ok', 4000); });
   function lerr(m) { const e = $('#lerr'); if (!e) return; e.innerHTML = I('error', 'sm') + '<span>' + esc(m) + '</span>'; e.classList.toggle('hide', !m); }
   function loginForm(role) {
     S.role = role;
@@ -135,16 +193,16 @@
         '<nav class="bnav">' + links.map(l => '<a href="#/' + l[0] + '" data-nav="' + l[0] + '">' + I(l[1]) + '<span>' + l[2].replace('Daftar ', '') + '</span></a>').join('') + '</nav>';
     } else {
       const sub = role === 'admin' ? 'Panel Administrator' : 'Portal Guru & Pengawas';
-      app.innerHTML = '<aside class="side" id="side"><div class="brand">' + U.logoEl(S.setting.logo_url, '38px') + '<div>SIMULASI TKA<small>' + sub + '</small></div></div>' +
+      app.innerHTML = '<aside class="side" id="side"><div class="brand">' + U.logoEl(S.setting.logo_url, '38px') + '<div>' + esc(TKA.judulApp()) + '<small>' + sub + '</small></div></div>' +
         '<nav>' + links.map(l => '<a href="#/' + l[0] + '" data-nav="' + l[0] + '">' + I(l[1]) + '<span>' + l[2] + '</span></a>').join('') + '</nav>' +
         '<div class="foot"><button data-a="logout">' + I('logout') + 'Keluar</button></div></aside><div class="scrim" id="scrim" data-a="menu"></div>' +
-        '<div class="stf"><div class="sbar"><button class="ibtn menu" data-a="menu" aria-label="Menu">' + I('menu') + '</button><div class="grow"><b>' + esc(nm) + '</b><span class="sm muted hm2"> · ' + esc(S.setting.tahun_ajaran || '') + '</span></div>' +
+        '<div class="stf"><div class="sbar"><button class="ibtn menu" data-a="menu" aria-label="Menu">' + I('menu') + '</button><span class="sbar-logo">' + U.logoEl(S.setting.logo_url, '32px') + '</span><div class="grow"><b>' + esc(nm) + '</b><span class="sm muted hm2"> · ' + esc(S.setting.tahun_ajaran || '') + '</span></div>' +
         '<span class="sm muted nm" style="display:none"></span><div class="row g8"><div class="who" style="text-align:right;line-height:18px"><div class="sm b">' + esc(S.user.nama) + '</div><div class="xs muted">' + (role === 'admin' ? 'Administrator' : 'Guru / Pengawas') + '</div></div><span class="avatar fotobtn" data-a="foto_me" role="button" aria-label="Foto profil" style="cursor:pointer">' + U.fotoEl(S.user, 36) + '</span></div></div>' +
         '<main id="view" class="page"></main></div>';
     }
   }
   TKA.actions.menu = () => { const s = $('#side'), c = $('#scrim'); if (s) { s.classList.toggle('open'); c.classList.toggle('open'); } };
-  TKA.actions.logout = async () => { if (await U.confirm('Keluar dari aplikasi?', { ok: 'Keluar' })) TKA.logout(); };
+  TKA.actions.logout = async () => { if (await U.confirm('Keluar dari aplikasi?', { ok: 'Keluar', brand: true })) TKA.logout(); };
 
   function enterApp() {
     started = true;
@@ -310,6 +368,7 @@
       const cb = C.get('boot'); if (cb) S.boot = cb.v;
       enterApp();
       if (!S.boot) TKA.refreshBoot().then(() => route()).catch(e => { if (!e.code) U.err(e); });
+      else TKA.refreshBoot().then(() => { if (!document.querySelector('.exam')) route(); }).catch(() => {});
     } else { localStorage.removeItem(AUTH); sessionStorage.removeItem(AUTH); showLogin(); }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   };

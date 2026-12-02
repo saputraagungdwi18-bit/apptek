@@ -242,6 +242,32 @@
       } catch (e) { U.err(e); }
     };
   }
+  // Ikon menu dashboard: unggah gambar langsung oleh admin (disimpan ke Google Drive, URL-nya ke pengaturan)
+  function bindDgUp() {
+    document.querySelectorAll('[data-dgup]').forEach(f => {
+      f.onchange = async () => {
+        const file = f.files[0]; if (!file) return;
+        const id = f.dataset.dgup;
+        try {
+          const data = (await U.kecilkanGambar(file, 256, true)).split(',')[1];
+          const j = await A.call('pengaturan.logo', { mime: 'image/jpeg', nama: 'ikon_' + id, data: data }, { timeout: 60000, retry: 0 });
+          await A.call('set.save', { setting: { ['dgi_' + id]: j.url } });
+          S.setting['dgi_' + id] = j.url; if (TKA._sv) TKA._sv['dgi_' + id] = j.url;
+          U.toast('Ikon disimpan.', 'ok');
+          if (TKA._redraw) TKA._redraw();
+        } catch (e) { U.err(e); }
+      };
+    });
+  }
+  act.a_dgi_hapus = async el => {
+    const id = el.dataset.id;
+    try {
+      await A.call('set.save', { setting: { ['dgi_' + id]: '' } });
+      S.setting['dgi_' + id] = ''; if (TKA._sv) TKA._sv['dgi_' + id] = '';
+      U.toast('Ikon dikembalikan ke bawaan.', 'ok');
+      if (TKA._redraw) TKA._redraw();
+    } catch (e) { U.err(e); }
+  };
   act.a_logodel = async () => {
     if (!(await U.confirm('Hapus logo sekolah? Aplikasi akan memakai ikon bawaan.', { danger: true, ok: 'Hapus' }))) return;
     await A.call('set.save', { setting: { logo_url: '' } }); S.setting.logo_url = ''; U.toast('Logo dihapus.', 'ok'); TKA.go('pengaturan');
@@ -277,14 +303,14 @@
       '<p class="xs muted mt16">Status hadir mengikuti tanda tangan pengawas. Halaman diperbarui otomatis setiap 20 detik.</p>';
   }
 
-  const TABS = [['umum', 'Identitas', 'badge'], ['ujian', 'Kebijakan ujian', 'rule'], ['aman', 'Keamanan', 'shield'], ['menu', 'Menu guru', 'toggle_on'], ['pengawas', 'Laporan pengawas', 'supervisor_account'], ['sistem', 'Sistem & kuota', 'dns'], ['audit', 'Log audit', 'history']];
+  const TABS = [['umum', 'Identitas', 'badge'], ['ujian', 'Kebijakan ujian', 'rule'], ['aman', 'Keamanan', 'shield'], ['menu', 'Menu guru', 'toggle_on'], ['tampilan', 'Tampilan', 'palette'], ['teks', 'Teks berjalan', 'campaign'], ['pengawas', 'Laporan pengawas', 'supervisor_account'], ['sistem', 'Sistem & kuota', 'dns'], ['audit', 'Log audit', 'history']];
   TKA.route('admin', 'pengaturan', function (c) {
     let tab = c.q.get('t') || 'umum', val = null, info = null, logs = null, pw = null, pwTimer = null;
     const T = (k, l, tip) => '<div class="field"><label>' + l + '</label><input class="input" data-i="a_sv" data-ev="input" data-k="' + k + '" value="' + esc(val[k]) + '">' + (tip ? '<span class="hint">' + tip + '</span>' : '') + '</div>';
     const N = (k, l, tip, mn, mx) => '<div class="field"><label>' + l + '</label><input class="input" type="number" min="' + mn + '" max="' + mx + '" step="any" data-i="a_sv" data-ev="input" data-k="' + k + '" value="' + esc(val[k]) + '">' + (tip ? '<span class="hint">' + tip + '</span>' : '') + '</div>';
     const SW = (k, l, tip) => '<label class="row g12" style="align-items:flex-start"><span class="sw" style="margin-top:2px"><input type="checkbox" data-i="a_sv" data-k="' + k + '"' + (val[k] === '1' ? ' checked' : '') + '><i></i></span><span><b class="sm">' + l + '</b><br><span class="xs muted">' + tip + '</span></span></label>';
     const pane = () => {
-      if (tab === 'umum') return '<div class="col g16">' + T('nama_sekolah', 'Nama sekolah') + T('tahun_ajaran', 'Tahun ajaran', 'mis. 2024/2025') + logoUi(val) + T('wa_proktor', 'Nomor WhatsApp pengawas (opsional)', 'Format 62812xxxxxxx. Tampil di menu Bantuan siswa.') + '</div>';
+      if (tab === 'umum') return '<div class="col g16">' + T('nama_sekolah', 'Nama sekolah') + T('tahun_ajaran', 'Tahun ajaran', 'mis. 2024/2025') + T('judul_aplikasi', 'Judul aplikasi', 'Tampil di halaman masuk dan menu samping. Maksimal 40 karakter.') + logoUi(val) + T('wa_proktor', 'Nomor WhatsApp pengawas (opsional)', 'Format 62812xxxxxxx. Tampil di menu Bantuan siswa.') + '</div>';
       if (tab === 'ujian') return '<div class="col g16"><div class="grid g2">' + N('kkm_default', 'KKM bawaan (0–100)', 'Dipakai sebagai nilai awal saat membuat paket. Skor siswa juga 0–100.', 0, 100) + N('durasi_default', 'Durasi bawaan (menit)', '', 5, 300) + '</div><div class="alert info">' + I('info') + '<span>Skor tiap soal memakai poin. Atur poin di Bank Soal dan Penyusun Paket. Pembahasan, mode aman, token, dan batas pelanggaran kini diatur per paket di Paket Ujian.</span></div>' + SW('acak_soal', 'Acak urutan soal (bawaan paket baru)', 'Setiap siswa mendapat urutan berbeda.') + SW('acak_opsi', 'Acak pilihan jawaban (bawaan paket baru)', '') + SW('tampil_pembahasan', 'Tampilkan pembahasan setelah ujian', 'Jika dimatikan, siswa hanya melihat skor dan diagnostik.') + SW('wajib_token', 'Wajib token sesi untuk ujian terjadwal', 'Token dibagikan pengawas di ruang ujian.') + '</div>';
       if (tab === 'aman') return '<div class="col g16">' + SW('safe_exam', 'Mode ujian aman (anti-curang)', 'Mendeteksi pindah tab/keluar layar penuh. Sesi dikunci setelah batas pelanggaran dan dibuka pengawas.') + '<div class="grid g3">' + N('batas_pelanggaran', 'Batas pelanggaran', 'Sesi terkunci setelah N pelanggaran.', 1, 10) + N('autosave_detik', 'Interval autosave (detik)', 'Makin kecil makin aman, tetapi makin berat bagi kuota.', 10, 120) + N('polling_monitoring', 'Segarkan monitoring (detik)', '', 5, 60) + '</div><div class="alert warn">' + I('warning') + '<span>Rekomendasi untuk ≥500 siswa serentak: autosave 30–45 detik.</span></div></div>';
       if (tab === 'menu') {
@@ -295,17 +321,53 @@
           SW2('menu_soal_guru', 'Menu Bank Soal', 'Jika nonaktif, menu Bank Soal disembunyikan dari guru dan guru tidak dapat menambah, mengubah, atau menghapus soal. Soal yang sudah ada tetap dapat dipilih saat menyusun paket.') +
           '<span class="hint">Admin tetap dapat mengelola semua menu. Perubahan berlaku setelah disimpan.</span></div>';
       }
+      if (tab === 'teks') {
+        const aktif = val.teks_aktif !== '0';
+        const belumSiap = val.teks_kalimat === undefined;
+        return (belumSiap ? '<div class="alert warn">' + I('warning') + '<span>Server belum membaca pengaturan teks berjalan. Terapkan deployment Apps Script versi terbaru, lalu muat ulang halaman.</span></div>' : '') + '<div class="col g16"><div class="alert info">' + I('info') + '<span>Kalimat tampil berurutan di beranda siswa sebagai teks berjalan. Tulis satu kalimat per baris. Perubahan berlaku setelah <b>Simpan perubahan</b>.</span></div>' +
+          '<label class="row g12" style="align-items:center;cursor:pointer"><span class="sw" style="flex:none"><input type="checkbox" data-i="a_sv" data-k="teks_aktif"' + (aktif ? ' checked' : '') + '><i></i></span><b class="sm">Tampilkan teks berjalan di beranda siswa</b></label>' +
+          '<div class="field"><label>Kalimat motivasi</label><textarea class="input" rows="7" data-i="a_sv" data-k="teks_kalimat" style="height:auto;padding:12px;line-height:1.5" placeholder="Tulis satu kalimat per baris">' + esc(val.teks_kalimat || '') + '</textarea><span class="hint">Maksimal 30 baris, masing-masing 160 karakter.</span></div>' +
+          '<div class="field"><label>Kecepatan (detik per putaran)</label><input class="input" type="number" min="10" max="90" data-i="a_sv" data-k="teks_kecepatan" value="' + esc(val.teks_kecepatan || '24') + '" style="max-width:200px"><span class="hint">Semakin kecil angkanya, semakin cepat teks berjalan. Rentang 10–90 detik.</span></div></div>';
+      }
+      if (tab === 'tampilan') {
+        const WARNA = (k, l, tip, def) => '<div class="row g12" style="align-items:center;padding:10px 0;border-bottom:1px solid var(--line)"><div class="grow"><b class="sm">' + l + '</b><div class="xs muted">' + tip + '</div></div><input type="color" data-i="a_sv" data-ev="input" data-k="' + k + '" value="' + esc(TKA.warnaValid(val[k]) || def) + '" aria-label="' + esc(l) + '" style="width:56px;height:40px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff;cursor:pointer;flex:none"></div>';
+        const d = TKA.TEMA.dg;
+        const IKON_SARAN = ['quiz', 'inventory_2', 'monitor_heart', 'trending_up', 'event', 'how_to_reg', 'description', 'analytics', 'calendar_month', 'school', 'menu_book', 'groups', 'assignment', 'bar_chart', 'schedule', 'fact_check', 'lock', 'timer', 'edit_note', 'upload_file', 'download', 'settings', 'supervisor_account', 'meeting_room', 'draw', 'task_alt'];
+        const baris = d.map(x => {
+          const on = val['dgv_' + x.id] !== '0';
+          const judul = x.tipe === 'latar' ? x.label + ' (latar)' : x.label;
+          const isian = x.tipe === 'latar' ? '' :
+            '<div class="row g8" style="flex-wrap:wrap;margin-top:8px">' +
+            '<input class="input" style="flex:1 1 150px;height:38px;font-size:14px" placeholder="' + esc(x.label) + '" value="' + esc(val['dgj_' + x.id] || '') + '" data-i="a_sv" data-k="dgj_' + x.id + '" aria-label="Judul ' + esc(x.label) + '">' +
+            '<input class="input" style="flex:1 1 150px;height:38px;font-size:14px" list="dgIkonList" placeholder="Ikon, mis. ' + esc(x.ikon || 'help') + '" value="' + esc(val['dgi_' + x.id] || '') + '" data-i="a_sv" data-k="dgi_' + x.id + '" aria-label="Ikon ' + esc(x.label) + '">' +
+            '<label class="btn sec sm" style="cursor:pointer;height:38px">' + I('upload', 'sm') + 'Unggah<input type="file" accept="image/*" hidden data-dgup="' + x.id + '"></label>' +
+            (val['dgi_' + x.id] ? '<button type="button" class="btn dsec sm" style="height:38px" data-a="a_dgi_hapus" data-id="' + x.id + '">' + I('delete', 'sm') + 'Hapus</button>' : '') + '</div>' +
+            '<div class="xs muted" style="margin-top:4px">Ikon unggahan langsung tersimpan. Gambar otomatis dikecilkan (format JPG, PNG, WEBP, atau GIF).</div>';
+          return '<div class="row g12" style="align-items:center;padding:10px 0;border-bottom:1px solid var(--line)"><span class="sw" style="flex:none"><input type="checkbox" data-i="a_sv" data-k="dgv_' + x.id + '"' + (on ? ' checked' : '') + '><i></i></span><div class="grow"><b class="sm">' + judul + '</b><div class="xs muted">' + x.tip + '</div>' + isian + '</div><input type="color" data-i="a_sv" data-ev="input" data-k="dgw_' + x.id + '" value="' + esc(TKA.warnaValid(val['dgw_' + x.id]) || x.def) + '" aria-label="Warna ' + esc(x.label) + '" style="width:56px;height:40px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff;cursor:pointer;flex:none"></div>';
+        }).join('');
+        const dataIkon = '<datalist id="dgIkonList">' + IKON_SARAN.map(n => '<option value="' + n + '"></option>').join('') + '</datalist>';
+        const whBaris = TKA.TEMA.hadir.map(x => '<div class="row g12" style="align-items:center;padding:10px 0;border-bottom:1px solid var(--line)"><div class="grow"><b class="sm">' + esc(x.label) + '</b></div><input type="color" data-i="a_sv" data-ev="input" data-k="wh_' + x.key + '" value="' + esc(TKA.warnaValid(val['wh_' + x.key]) || x.def) + '" aria-label="' + esc(x.label) + '" style="width:56px;height:40px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff;cursor:pointer;flex:none"></div>').join('');
+        return dataIkon + '<div class="col g16"><div class="alert info">' + I('info') + '<span>Perubahan tampilan berlaku setelah <b>Simpan perubahan</b>. Warna yang tidak diubah memakai warna bawaan.</span></div>' +
+          '<div><h3>Halaman login dan menu samping</h3><span class="xs muted">Berlaku untuk semua peran.</span></div>' +
+          WARNA('warna_login', 'Halaman login', 'Latar bagian atas halaman masuk.', TKA.TEMA.bawaan) +
+          WARNA('warna_sidebar', 'Menu samping (sidebar)', 'Latar menu samping guru dan admin.', TKA.TEMA.bawaan) +
+          '<div class="mt8"><h3>Dashboard guru</h3><span class="xs muted">Saklar mematikan tampilan. Judul dan ikon bisa diganti; ikon berupa nama Material Symbols atau URL gambar https. Untuk kartu biru, warna mengatur latarnya; untuk lainnya, warna mengatur ikon.</span></div>' +
+          baris +
+          '<div><h3>Jendela Daftar Hadir</h3><span class="xs muted">Warna header, tombol Simpan, dan ikon status pada jendela Daftar Hadir.</span></div>' + whBaris + '<div><button class="btn sec sm" data-a="a_tema_reset">' + I('restart_alt', 'sm') + 'Kembalikan bawaan</button></div></div>';
+      }
       if (tab === 'sistem') return info ? '<div class="col g16"><div class="row sp sm"><span class="muted">Versi aplikasi</span><b>' + esc(info.versi) + '</b></div><div class="row sp sm"><span class="muted">Database (Supabase)</span><span><span class="mono">' + esc(info.spreadsheet_id) + '</span> ' + (info.spreadsheet_url ? '<a class="b" target="_blank" rel="noopener" href="' + esc(info.spreadsheet_url) + '">Buka ↗</a>' : '') + '</span></div><div class="row sp sm"><span class="muted">Akses darurat</span>' + U.badge(info.darurat ? 'Terkonfigurasi' : 'Belum', info.darurat ? 'ok' : 'warn') + '</div><div class="row sp sm"><span class="muted">Eksekusi hari ini (perkiraan)</span><b>' + U.rb((S.boot.sistem || {}).eksekusi_hari_ini || 0) + '</b></div><hr style="border:0;border-top:1px solid var(--line);width:100%"><div class="row g8 wrap"><button class="btn sec" data-a="a_cache" data-o="warmup">' + I('local_fire_department') + 'Panaskan cache</button><button class="btn dsec" data-a="a_cache" data-o="flush">' + I('delete_sweep') + 'Kosongkan cache</button></div><p class="xs muted">Cache dikosongkan bila Anda mengubah data langsung di Google Sheets. Rahasia (kunci sesi, sandi darurat) hanya ada di Script Properties dan tidak pernah tampil di sini.</p></div>' : U.skel(3, 36);
       if (tab === 'pengawas') return renderPengawas(pw);
       if (tab === 'audit') return logs ? (logs.length ? '<div class="tw"><table><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Detail</th></tr></thead><tbody>' + logs.map(l => '<tr><td class="sm" style="white-space:nowrap">' + U.tglJam(l.ts) + '</td><td class="sm"><b>' + esc(l.user) + '</b> <span class="muted">' + esc(l.peran) + '</span></td><td><span class="badge neu">' + esc(l.aksi) + '</span></td><td class="xs muted mono" style="max-width:360px;overflow-wrap:anywhere">' + esc(l.detail) + '</td></tr>').join('') + '</tbody></table></div>' : U.empty('history', 'Belum ada catatan')) : U.skel(4, 36);
       return '';
     };
     const draw = () => {
-      c.root.innerHTML = U.pageHead('Pengaturan sistem', 'Kebijakan ujian, keamanan, dan perawatan aplikasi.', (tab !== 'sistem' && tab !== 'audit' && tab !== 'pengawas') ? '<button class="btn" data-a="a_ssave">' + I('save') + 'Simpan perubahan</button>' : '') +
+      c.root.innerHTML = U.pageHead('Pengaturan sistem', 'Kebijakan ujian, keamanan, dan perawatan aplikasi.', (tab !== 'sistem' && tab !== 'audit' && tab !== 'pengawas') ? '<button class="btn brand" data-a="a_ssave">' + I('save') + 'Simpan perubahan</button>' : '') +
         '<div class="grid" style="grid-template-columns:220px minmax(0,1fr);align-items:start" id="stg"><div class="card setnav" style="padding:8px"><div class="col g4">' + TABS.map(t => '<a class="row g8" style="padding:10px 12px;border-radius:8px;font-weight:600;font-size:14px;' + (tab === t[0] ? 'background:var(--soft);color:var(--primary-c)' : 'color:var(--muted)') + '" href="#/pengaturan?t=' + t[0] + '">' + I(t[2], 'sm') + t[1] + '</a>').join('') + '</div></div><div class="card" id="stp">' + (val ? pane() : U.skel(4, 44)) + '</div></div>';
       if (window.innerWidth < 800) $('#stg').style.gridTemplateColumns = '1fr';
       bindLogo();
+      bindDgUp();
     };
+    TKA._redraw = draw;
     draw();
     A.call('set.get', {}, { read: true }).then(j => { val = Object.assign({}, j.setting); info = j.info; TKA._sv = val; draw(); }).catch(U.err);
     if (tab === 'audit') A.call('audit.list', { limit: 150 }, { read: true }).then(j => { logs = j.log; draw(); });
@@ -314,14 +376,27 @@
       TKA._pwLoad(c.q.get('j') || '');
       pwTimer = setInterval(() => { if (!document.hidden && TKA._pwLoad) TKA._pwLoad(TKA._pwCur); }, 20000);
     }
-    return () => { TKA._sv = null; TKA._pwLoad = null; clearInterval(pwTimer); };
+    return () => { TKA._sv = null; TKA._redraw = null; TKA._pwLoad = null; clearInterval(pwTimer); };
   });
+  act.a_tema_reset = () => {
+    const sv = TKA._sv; if (!sv) return;
+    TKA.TEMA.dg.forEach(x => { sv['dgv_' + x.id] = '1'; sv['dgw_' + x.id] = ''; sv['dgj_' + x.id] = ''; sv['dgi_' + x.id] = ''; });
+    sv.warna_login = ''; sv.warna_sidebar = '';
+    TKA.TEMA.hadir.forEach(x => { sv['wh_' + x.key] = ''; });
+    if (TKA._redraw) TKA._redraw();
+    U.toast('Warna dan saklar dikembalikan ke bawaan. Klik Simpan perubahan.', 'ok', 5000);
+  };
   inp.a_sv = el => { if (TKA._sv) TKA._sv[el.dataset.k] = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; };
   inp.a_pw_j = el => { if (TKA._pwLoad) TKA._pwLoad(el.value); };
   act.a_pw_refresh = () => { if (TKA._pwLoad) TKA._pwLoad(TKA._pwCur); };
   act.a_ssave = async el => {
     if (!TKA._sv) return; el.disabled = true;
-    try { const j = await A.call('set.save', { setting: TKA._sv }); Object.assign(S.setting, j.setting); TKA.refreshBoot().catch(() => {}); U.toast('Pengaturan disimpan.', 'ok'); } catch (e) { U.err(e); }
+    try {
+      const j = await A.call('set.save', { setting: TKA._sv });
+      Object.assign(S.setting, j.setting); TKA.refreshBoot().catch(() => {});
+      if (TKA._sv.teks_kalimat !== undefined && (!j.setting || j.setting.teks_kalimat === undefined)) U.toast('Teks berjalan belum tersimpan di server. Terapkan deployment Apps Script versi terbaru, lalu coba lagi.', 'warn', 9000);
+      else U.toast('Pengaturan disimpan.', 'ok');
+    } catch (e) { U.err(e); }
     el.disabled = false;
   };
   act.a_cache = async el => {

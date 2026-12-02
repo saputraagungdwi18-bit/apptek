@@ -51,65 +51,154 @@
     return (j.ruang_nama && j.ruang_nama.length) ? j.ruang_nama.join(', ') : ((j.kelas_nama || []).length ? 'Kelas ' + j.kelas_nama.join(', ') : '—');
   };
 
-  async function pengawasanHtml() {
-    const jdOn = !TKA.menuGuruOff('menu_jadwal_guru');
-    if (!jdOn) return '';
-    const now = A.now(), saya = S.user.id, awal = new Date(now); awal.setHours(0, 0, 0, 0);
-    const list = ((S.boot && S.boot.jadwal) || []).filter(j => (j.pengawas || []).indexOf(saya) > -1 && j.selesai >= awal.getTime())
-      .sort((a, b) => a.mulai - b.mulai).slice(0, 6);
-    if (!list.length) return '<div class="card mt16">' + U.empty('event_seat', 'Belum ada jadwal pengawasan', 'Jadwal ujian yang Anda awasi akan tampil di sini.') + '</div>';
-    const hadir = {};
-    await Promise.all(list.map(j => A.call('kehadiran.list', { id_jadwal: j.id_jadwal }).then(r => { hadir[j.id_jadwal] = r.siswa || []; }).catch(() => { hadir[j.id_jadwal] = null; })));
-    const WARNA = { 'Hadir': ['#dcfce7', '#166534'], 'Sakit': ['#dbeafe', '#1d4ed8'], 'Terlambat': ['#fef3c7', '#b45309'], 'Tidak hadir': ['#fee2e2', '#b91c1c'] };
-    const chip = (x, n) => { const w = WARNA[x] || ['#e2e8f0', '#334155']; return '<span class="dp-chip" style="background:' + w[0] + ';color:' + w[1] + '">' + x + ' <b>' + n + '</b></span>'; };
-    const ringkas = id => {
-      const d = hadir[id];
-      if (d === null) return '<span class="xs muted">Daftar Hadir belum dapat dimuat.</span>';
+  // ---- warna tema dashboard (diatur admin di Pengaturan → Tampilan) ----
+  const hexRgb = h => { const n = parseInt(String(h).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const rgbHex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  const gelap = (h, k) => rgbHex(hexRgb(h).map(v => v * (1 - k)));
+  const transparan = (h, a) => { const r = hexRgb(h); return 'rgba(' + r[0] + ',' + r[1] + ',' + r[2] + ',' + a + ')'; };
+  const dgW = id => TKA.warnaDg(id);
+  // Ringkasan statistik: kartu putih dengan ikon berwarna (hilang bila dimatikan admin)
+  // Ikon dari pengaturan admin: nama Material Symbols, atau gambar (URL https)
+  const dgIkonHtml = (nama, ukuran) => /^https:\/\//i.test(nama || '')
+    ? '<img src="' + esc(nama) + '" alt="" style="width:' + (ukuran || 28) + 'px;height:' + (ukuran || 28) + 'px;object-fit:contain">'
+    : U.i(nama || 'help', 'lg');
+  const dgKartuStat = (id, n) => {
+    if (!TKA.dgTampil(id)) return '';
+    const c = dgW(id), l = TKA.dgJudul(id);
+    return '<div class="dg-stat" data-l="' + esc(l.toLowerCase()) + '"><span class="dg-si" style="--c:' + c + ';color:' + c + '">' + dgIkonHtml(TKA.dgIkon(id), 36) + '</span><b>' + n + '</b><span>' + esc(l) + '</span></div>';
+  };
+  // Kartu satu jadwal pengawasan (dipakai dashboard dan halaman Pengawasan)
+  const dgKartuJadwal = (j, hadir, saya) => {
+    const now = A.now();
+    const st = now < j.mulai ? ['Terjadwal', 'info'] : now <= j.selesai ? ['Berlangsung', 'ok'] : ['Selesai', 'neu'];
+    return '<div class="sh-card dp-jc"><div class="dp-ruang">' + esc(ruangUntukPengawas(j, saya)) + '</div>' +
+      '<div class="row sp" style="align-items:center"><div class="sh-ct">' + esc(TGL_PANJANG(j.mulai)) + '</div>' + U.badge(st[0], st[1]) + '</div>' +
+      '<div class="sm muted">' + I('schedule', 'sm') + ' ' + U.jam(j.mulai) + ' – ' + U.jam(j.selesai) + '</div>' +
+      '<div class="sm"><b>' + esc(j.mapel) + '</b> · ' + esc(j.paket) + ' · ' + esc(j.kode) + '</div>' +
+      '<div class="dp-hadir">' + ringkasHadir(hadir[j.id_jadwal]) + '</div>' +
+      '<div class="sh-cb"><button class="btn" data-a="g_khadir" data-id="' + esc(j.id_jadwal) + '">' + I('how_to_reg') + 'Daftar Hadir</button></div></div>';
+  };
+  const dgMuatHadir = (rows, hadir) => Promise.all(rows.map(j => A.call('kehadiran.list', { id_jadwal: j.id_jadwal }).then(r => { hadir[j.id_jadwal] = r.siswa || []; }).catch(() => { hadir[j.id_jadwal] = null; })));
+
+  // Kartu satu ruang/jadwal di dalam panel Daftar jadwal (tampilan sesuai rancangan)
+  const dgKartuRuang = (j, hadir, saya) => {
+    const chip = (x, n, bg, fg) => '<span class="dp-chip" style="background:' + bg + ';color:' + fg + '">' + x + ' <b>' + n + '</b></span>';
+    const kehadiran = d => {
+      if (d === undefined) return '<span class="xs muted">Memuat…</span>';
+      if (d === null) return '<span class="xs muted">Belum dapat dimuat</span>';
       const hit = { 'Hadir': 0, 'Sakit': 0, 'Terlambat': 0, 'Tidak hadir': 0 }; let belum = 0;
       d.forEach(s => { if (s.status && hit[s.status] !== undefined) hit[s.status]++; else belum++; });
-      return Object.keys(hit).map(x => chip(x, hit[x])).join('') + chip('Belum diisi', belum);
+      return chip('Hadir', hit['Hadir'], '#dcfce7', '#15803d') + chip('Sakit', hit['Sakit'], '#dbeafe', '#1d4ed8') +
+        chip('Terlambat', hit['Terlambat'], '#fef3c7', '#b45309') + chip('Tidak hadir', hit['Tidak hadir'], '#fee2e2', '#b91c1c') +
+        chip('Belum diisi', belum, '#e2e8f0', '#334155');
     };
-    const hariIni = list.filter(j => j.mulai < awal.getTime() + 86400000 && j.selesai >= awal.getTime()).length;
-    const kartu = list.map(j => {
-      const ruang = ruangUntukPengawas(j, saya);
-      return '<div class="sh-card dp-jc"><div class="dp-ruang">' + esc(ruang) + '</div>' +
-        '<div class="sh-ct">' + esc(TGL_PANJANG(j.mulai)) + '</div>' +
-        '<div class="sm muted">' + I('schedule', 'sm') + ' ' + U.jam(j.mulai) + ' – ' + U.jam(j.selesai) + '</div>' +
-        '<div class="sm"><b>' + esc(j.mapel) + '</b> · ' + esc(j.paket) + '</div>' +
-        '<div class="dp-hadir">' + ringkas(j.id_jadwal) + '</div>' +
-        '<div class="sh-cb"><button class="btn" data-a="g_khadir" data-id="' + esc(j.id_jadwal) + '">' + I('how_to_reg') + 'Daftar Hadir</button></div></div>';
-    }).join('');
-    // Token berjalan untuk jadwal terdekat (berganti otomatis setiap 15 menit)
-    let tok = null;
-    if (list.length) { try { tok = await A.call('pengawasan.token', { id_jadwal: list[0].id_jadwal }, { read: true }); } catch (e) { tok = { error: (e && e.message) || 'Gagal memuat token.' }; } }
+    return '<div class="kr-card">' +
+      '<div class="kr-head"><span class="kr-ic">' + U.i('meeting_room') + '</span><div><div class="kr-k">Ruang</div><div class="kr-n">' + esc(ruangUntukPengawas(j, saya)) + '</div></div></div>' +
+      '<div class="kr-body">' +
+      '<div class="kr-tile"><span class="kr-ti" style="color:#7c3aed;background:#ede9fe">' + U.i('calendar_today') + '</span><div class="kr-l">Tanggal</div><div class="kr-v">' + esc(TGL_PANJANG(j.mulai)) + '</div></div>' +
+      '<div class="kr-tile"><span class="kr-ti" style="color:#2563eb;background:#dbeafe">' + U.i('schedule') + '</span><div class="kr-l">Waktu</div><div class="kr-v">' + U.jam(j.mulai) + ' – ' + U.jam(j.selesai) + '</div></div>' +
+      '<div class="kr-tile"><span class="kr-ti" style="color:#16a34a;background:#dcfce7">' + U.i('menu_book') + '</span><div class="kr-l">Mata pelajaran</div><div class="kr-v">' + esc(j.mapel) + ' · ' + esc(j.paket) + '</div></div>' +
+      '<div class="kr-tile kr-full"><span class="kr-ti" style="color:#e11d48;background:#ffe4e6">' + U.i('how_to_reg') + '</span><div class="kr-l">Kehadiran</div><div class="kr-chips">' + kehadiran(hadir[j.id_jadwal]) + '</div></div>' +
+      '</div>' +
+      '<button type="button" class="kr-btn" style="background:' + dgW('kartu') + '" data-a="g_khadir" data-id="' + esc(j.id_jadwal) + '">' + U.i('how_to_reg') + 'Daftar Hadir</button></div>';
+  };
+  // Kartu biru jadwal pengawasan (halaman Pengawasan). Saat terbuka, daftar jadwal ada di dalam panel yang sama.
+  const dgKartuBiru = (rows, tok, terbuka, hadir, saya) => {
+    if (!TKA.dgTampil('kartu')) return '';
+    const awal = new Date(A.now()); awal.setHours(0, 0, 0, 0);
+    const aktif = rows.filter(j => j.selesai >= awal.getTime());
+    const hariIni = aktif.filter(j => j.mulai < awal.getTime() + 86400000).length;
+    const c = dgW('kartu');
     const mmss = ms => { const d = Math.ceil(ms / 1000); return Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0'); };
-    const kartuHtml = '<div class="dp-card"><div class="dp-top"><div><div class="dp-k">Jadwal Pengawasan</div>' +
-      '<div class="dp-big">' + list.length + ' JADWAL</div><div class="dp-sm">' + hariIni + ' jadwal hari ini</div></div>' + (tok && tok.token ? '<div class="dp-tok"><div class="dp-tk-l">Token</div><div class="dp-tk">' + esc(tok.token) + '</div><div class="dp-tk-s">Berganti dalam ' + mmss(tok.sisa) + '</div></div>' : (tok ? '<div class="dp-tok"><div class="dp-tk-l">Token</div><div class="dp-tk-s" title="' + esc(tok.error || '') + '">Belum dapat dimuat. Periksa backend (Kode.gs) sudah diperbarui.</div></div>' : '')) + '<span class="dp-badge">Pengawas</span></div>' +
-      '<div class="dp-act">' + (jdOn ? '<a href="#/jadwal">' + I('event') + '<span>Jadwal</span></a>' : '') + '<a href="#/monitoring">' + I('monitor_heart') + '<span>Monitoring</span></a>' + (jdOn ? '<a href="#/pengawasan">' + I('supervisor_account') + '<span>Pengawasan</span></a>' : '') + '</div></div>';
-    const daftarHtml = '<div class="sh-h"><h3>Jadwal Pengawasan</h3>' + (jdOn ? '<a href="#/pengawasan">Semua</a>' : '') + '</div><div class="sh-scroll dp-scroll">' + kartu + '</div>';
-    return kartuHtml + '<!--pw-list-->' + daftarHtml;
-  }
+    const tokHtml = tok && tok.token
+      ? '<div class="kb-tok"><div class="kb-tl">Token</div><div class="kb-tv">' + esc(tok.token) + '</div><div class="kb-ts">Berganti dalam ' + mmss(tok.sisa) + '</div></div>'
+      : '<div class="kb-tok"><div class="kb-tl">Token</div><div class="kb-ts" title="' + esc((tok && tok.error) || '') + '">' + (tok && tok.error ? 'Belum dapat dimuat' : 'Tidak ada jadwal aktif') + '</div></div>';
+    const ruangList = [...new Set(aktif.map(j => ruangUntukPengawas(j, saya)).filter(Boolean))];
+    const pertama = aktif[0];
+    const ruangHtml = '<div class="kb-tok kb-ruang"><div class="kb-tl">Ruang</div><div class="kb-tv">' + (ruangList.length ? esc(ruangList.join(' · ')) : '—') + '</div>' +
+      '<div class="kb-ts">' + (pertama ? U.jam(pertama.mulai) + ' – ' + U.jam(pertama.selesai) : 'Tidak ada jadwal aktif') + '</div></div>';
+    const aksi = [
+      TKA.menuGuruOff('menu_jadwal_guru') ? '' : '<a href="#/jadwal">' + U.i('event') + '<span>Jadwal</span></a>',
+      dgAksiOn('monitoring') ? '<a href="#/monitoring">' + U.i('monitor_heart') + '<span>Monitoring</span></a>' : '',
+      rows.length ? '<button type="button" class="' + (terbuka ? 'on' : '') + '" data-a="pw_buka">' + U.i('how_to_reg') + '<span>Input Daftar Hadir</span></button>' : ''
+    ].join('');
+    const daftar = terbuka
+      ? (rows.length
+        ? '<div class="kb-sec">Daftar jadwal</div><div class="kr-grid">' + rows.map(j => dgKartuRuang(j, hadir, saya)).join('') + '</div>'
+        : '<div class="kb-kosong">Belum ada jadwal pengawasan.</div>')
+      : '';
+    return '<div class="kb-card" style="background:linear-gradient(135deg,' + c + ',' + gelap(c, .3) + ')">' +
+      '<div class="kb-top"><div class="kb-info"><span class="kb-pill">Pengawas</span><div class="kb-k">Jadwal pengawasan</div><div class="kb-big">' + aktif.length + ' JADWAL</div><div class="kb-sm">' + hariIni + ' jadwal hari ini</div></div>' +
+      tokHtml + ruangHtml + '</div>' +
+      (aksi ? '<div class="kb-act">' + aksi + '</div>' : '') + daftar + '</div>';
+  };
+  const dgAksiOn = id => TKA.dgTampil(id);
 
   TKA.route('guru', 'dashboard', function (c) {
     c.live();
-    let pwHtml = '', pwAt = 0;
-    const pwRender = async () => { pwAt = Date.now(); pwHtml = await pengawasanHtml(); const [pk, pd = ''] = pwHtml.split('<!--pw-list-->'); const k = c.root.querySelector('#dpw-kartu'), d = c.root.querySelector('#dpw-daftar'); if (k) k.innerHTML = pk; if (d) d.innerHTML = pd; };
+    let q = '', fabBuka = false;
+    const saya = () => S.user.id;
+    const hadir = {};
+    const diawasiList = () => {
+      const awal = new Date(A.now()); awal.setHours(0, 0, 0, 0);
+      return ((S.boot && S.boot.jadwal) || []).filter(j => (j.pengawas || []).indexOf(saya()) > -1 && j.selesai >= awal.getTime()).sort((a, b) => a.mulai - b.mulai);
+    };
+    const terapkanCari = () => {
+      const k = q.trim().toLowerCase(); let n = 0;
+      c.root.querySelectorAll('.dg-stat, .dg-tile').forEach(el => {
+        const cocok = !k || (el.dataset.l || '').indexOf(k) > -1;
+        el.style.display = cocok ? '' : 'none';
+        if (cocok) n++;
+      });
+      const kosong = c.root.querySelector('#dgKosong');
+      if (kosong) kosong.style.display = (k && n === 0) ? '' : 'none';
+    };
+    const terapkanFab = () => { const w = c.root.querySelector('#dgFabW'); if (w) w.classList.toggle('open', fabBuka); };
+    const tutupFab = () => { if (fabBuka) { fabBuka = false; terapkanFab(); } };
     const draw = () => {
       const b = S.boot || {}, st = b.stats || {}, jd = b.jadwal || [], now = A.now();
-      const pwSplit = (pwHtml || '').split('<!--pw-list-->');
+      const diawasi = diawasiList();
+      const stats = [
+        dgKartuStat('soal', U.rb(st.soal || 0)),
+        dgKartuStat('paket', st.paket || 0),
+        dgKartuStat('berlangsung', st.berlangsung || 0),
+        dgKartuStat('rata', st.rata || 0)
+      ].join('');
+      const menu = ['buat_jadwal', 'monitoring', 'pengawasan', 'laporan'].map(id => {
+        const href = { buat_jadwal: '#/jadwal?baru=1', monitoring: '#/monitoring', pengawasan: '#/pengawasan', laporan: '#/laporan' }[id];
+        const menuKunci = { buat_jadwal: 'menu_jadwal_guru', pengawasan: 'menu_jadwal_guru' }[id];
+        if (!TKA.dgTampil(id) || (menuKunci && TKA.menuGuruOff(menuKunci))) return '';
+        const cl = dgW(id), l = TKA.dgJudul(id);
+        return '<a class="dg-tile" href="' + href + '" data-l="' + esc(l.toLowerCase()) + '"><span class="dg-ti" style="--c:' + cl + ';color:' + cl + '">' + dgIkonHtml(TKA.dgIkon(id), 40) + '</span><span class="dg-tl">' + esc(l) + '</span></a>';
+      }).join('');
+      const kartuJadwal = diawasi.slice(0, 6).map(j => dgKartuJadwal(j, hadir, saya())).join('');
       c.root.innerHTML = U.pageHead('Halo, ' + esc(String(S.user.nama).split(',')[0]), 'Ringkasan bank soal, jadwal, dan hasil ujian.') +
-        '<div id="dpw-kartu">' + pwSplit[0] + '</div>' +
-        '<div class="grid gs4 mb16 statrow">' + U.stat('quiz', U.rb(st.soal || 0), 'Total soal' + (st.draft ? ' · ' + st.draft + ' draf' : '')) + U.stat('inventory_2', st.paket || 0, 'Paket terpublikasi') + U.stat('monitor_heart', st.berlangsung || 0, 'Ujian berlangsung', st.berlangsung ? 'ok' : '') + U.stat('analytics', st.rata || 0, 'Rata-rata skor (' + (st.selesai || 0) + ' hasil)', 'warn') + '</div>' +
+        '<label class="dg-cari">' + U.i('search') + '<input id="dgCari" type="search" placeholder="Cari menu" value="' + esc(q) + '" aria-label="Cari menu"></label>' +
+        '<div class="dg-kosong" id="dgKosong" style="display:none">Tidak ada menu yang cocok dengan pencarian.</div>' +
+        (stats ? '<div class="dg-stats mb16">' + stats + '</div>' : '') +
+        (menu ? '<div class="dg-menu mb16">' + menu + '</div>' : '') +
+        (kartuJadwal ? '<div class="row sp mb8"><h3>Jadwal pengawasan saya</h3><a class="sm b" href="#/pengawasan">Semua →</a></div><div class="mb16" style="display:flex;flex-wrap:wrap;gap:16px">' + kartuJadwal + '</div>' : '') +
         (TKA.menuGuruOff('menu_jadwal_guru') ? '' : '<div class="card pad0"><div class="card-h"><h3>Ujian terdekat</h3><a class="sm b" href="#/jadwal">Semua jadwal →</a></div>' +
         (jd.length ? '<div class="tw"><table><thead><tr><th>Kode</th><th>Paket</th><th class="hm">Kelas</th><th>Waktu</th><th>Token</th><th>Status</th><th></th></tr></thead><tbody>' + jd.map(j => {
           const live = j.mulai <= now && now <= j.selesai;
           return '<tr><td class="mono sm">' + esc(j.kode) + '</td><td><b>' + esc(j.paket) + '</b><div class="xs muted">' + esc(j.mapel) + '</div></td><td class="sm hm">' + esc(j.kelas_nama.join(', ')) + '</td><td class="sm">' + U.tglJam(j.mulai) + '<div class="xs muted">s.d. ' + U.jam(j.selesai) + '</div></td><td><span class="mono b">' + esc(j.token) + '</span></td><td>' + (live ? U.badge('Berlangsung', 'ok') : U.badge('Terjadwal', 'info')) + '</td><td class="tr">' + (live ? '<a class="btn sm" href="#/monitoring?j=' + j.id_jadwal + '">Pantau</a>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' : U.empty('event_available', 'Belum ada jadwal mendatang', 'Buat jadwal agar siswa dapat mengerjakan simulasi.', '<a class="btn mt16" href="#/jadwal?baru=1">Buat jadwal</a>')) + '</div>') + '<div id="dpw-daftar">' + (pwSplit[1] || '') + '</div>';
+        }).join('') + '</tbody></table></div>' : U.empty('event_available', 'Belum ada jadwal mendatang', 'Buat jadwal agar siswa dapat mengerjakan simulasi.', '<a class="btn brand mt16" href="#/jadwal?baru=1">Buat jadwal</a>')) + '</div>') +
+        '<div class="dg-fabw" id="dgFabW"><div class="dg-fabm"><a href="#/jadwal?baru=1">' + U.i('event') + '<span>Buat jadwal</span></a><a href="#/jadwal?view=kalender">' + U.i('calendar_month') + '<span>Kalender</span></a></div>' +
+        '<button type="button" class="dg-fab" id="dgFab" aria-label="Menu cepat">' + U.i('add') + '</button></div>';
+      const inp = c.root.querySelector('#dgCari');
+      if (inp) inp.oninput = e => { q = e.target.value; terapkanCari(); };
+      const fab = c.root.querySelector('#dgFab');
+      if (fab) fab.onclick = e => { e.stopPropagation(); fabBuka = !fabBuka; terapkanFab(); };
+      terapkanCari();
+      terapkanFab();
     };
+    // Daftar hadir dimuat langsung di dashboard (tanpa perlu menekan Input Daftar Hadir)
+    const muat = () => dgMuatHadir(diawasiList().slice(0, 6), hadir).then(draw).catch(draw);
     draw();
-    pwRender();
-    const t = setInterval(() => { if (!document.hidden) { draw(); if (Date.now() - pwAt > 30000) pwRender(); } }, 30000);
-    return () => clearInterval(t);
+    muat();
+    const t = setInterval(() => { if (!document.hidden) muat(); }, 30000);
+    document.addEventListener('click', tutupFab);
+    return () => { clearInterval(t); document.removeEventListener('click', tutupFab); };
   });
 
   // ============================================================ BANK SOAL
@@ -516,28 +605,54 @@ act.g_ke_paket_baru = () => {
   let jView = 'daftar', jMonth = new Date();
   // ---- Jadwal Pengawasan: jadwal ujian yang diawasi guru ini (dibuat admin) ----
   const tglPanjang = ms => new Date(ms).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  // Ringkasan daftar hadir: ubin ikon berwarna (dipakai modal Daftar Hadir dan kartu di halaman Pengawasan)
+  const KH_UBIN = [
+    { k: 'Hadir', ic: 'check_circle', c: '#16a34a', bg: '#dcfce7' },
+    { k: 'Sakit', ic: 'medical_services', c: '#2563eb', bg: '#dbeafe' },
+    { k: 'Terlambat', ic: 'schedule', c: '#f59e0b', bg: '#fef3c7' },
+    { k: 'Tidak hadir', ic: 'cancel', c: '#dc2626', bg: '#fee2e2' }
+  ];
+  const kartuHadirUbin = (hitung, belum, kompak) => '<div class="kv-tiles' + (kompak ? ' kv-compact' : '') + '">' +
+    KH_UBIN.map(u => '<div class="kv-tile"><span class="kv-tic" style="--c:' + TKA.wh({ 'Hadir': 'hadir', 'Sakit': 'sakit', 'Terlambat': 'terlambat', 'Tidak hadir': 'tidak' }[u.k], u.c) + '">' + U.i(u.ic) + '</span><div><div class="kv-tl">' + u.k.replace(' ', '<br>') + '</div><div class="kv-tn">' + (hitung[u.k] || 0) + '</div></div></div>').join('') +
+    '<div class="kv-tile"><span class="kv-tic" style="--c:' + TKA.wh('belum', '#64748b') + '">' + U.i('help') + '</span><div><div class="kv-tl">Belum<br>diisi</div><div class="kv-tn">' + belum + '</div></div></div></div>';
+  const ringkasHadir = d => {
+    if (d === undefined) return '<span class="xs muted">Memuat daftar hadir…</span>';
+    if (d === null) return '<span class="xs muted">Daftar Hadir belum dapat dimuat.</span>';
+    const hit = {}; let belum = 0;
+    d.forEach(s => { if (s.status) hit[s.status] = (hit[s.status] || 0) + 1; else belum++; });
+    return kartuHadirUbin(hit, belum, true);
+  };
+
+  // Daftar jadwal di halaman Pengawasan hanya tampil setelah tombol Input Daftar Hadir (kartu biru) ditekan
+  let pwTerbuka = false;
+  act.pw_buka = () => { pwTerbuka = !pwTerbuka; if (TKA._pwRedraw) TKA._pwRedraw(); };
   TKA.route('guru', 'pengawasan', function (c) {
     c.live();
-    let list = null;
+    pwTerbuka = false;
+    let list = null, hadir = {}, tok = null;
+    const saya = () => S.user.id;
+    const milik = () => (list || []).filter(j => (j.pengawas || []).indexOf(saya()) > -1).sort((a, b) => a.mulai - b.mulai);
     const draw = () => {
-      const now = A.now(), saya = S.user.id;
-      if (list === null) { c.root.innerHTML = U.pageHead('Jadwal Pengawasan', 'Hari, tanggal, ruang, dan waktu ujian yang Anda awasi.') + '<div class="card">' + U.empty('hourglass_empty', 'Memuat jadwal…', '') + '</div>'; return; }
-      const rows = list.filter(j => (j.pengawas || []).indexOf(saya) > -1).sort((a, b) => a.mulai - b.mulai);
-      const ruangTxt = j => ruangUntukPengawas(j, saya);
-      const body = rows.length
-        ? '<div class="tw"><table><thead><tr><th>No</th><th>Hari, tanggal</th><th>Ruang</th><th>Waktu ujian</th><th>Status</th></tr></thead><tbody>' +
-          rows.map((j, i) => {
-            const st = now < j.mulai ? ['Terjadwal', 'info'] : now <= j.selesai ? ['Berlangsung', 'ok'] : ['Selesai', 'neu'];
-            return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(tglPanjang(j.mulai)) + '</b><div class="xs muted">' + esc(j.paket) + ' · ' + esc(j.kode) + '</div></td>' +
-              '<td>' + esc(ruangTxt(j)) + '</td><td class="mono">' + U.jam(j.mulai) + ' – ' + U.jam(j.selesai) + '</td><td>' + U.badge(st[0], st[1]) + '</td></tr>';
-          }).join('') + '</tbody></table></div>'
-        : U.empty('event_available', 'Belum ada jadwal pengawasan', 'Jadwal akan muncul di sini setelah admin membuat jadwal ujian dan Anda ditetapkan sebagai pengawas.');
-      c.root.innerHTML = U.pageHead('Jadwal Pengawasan', 'Hari, tanggal, ruang, dan waktu ujian yang Anda awasi.') + '<div class="card pad0">' + body + '</div>';
+      const head = U.pageHead('Pengawasan', 'Ruang, waktu, mata pelajaran, dan daftar hadir ujian yang Anda awasi.');
+      if (list === null) { c.root.innerHTML = head + '<div class="card">' + U.empty('hourglass_empty', 'Memuat jadwal…', '') + '</div>'; return; }
+      c.root.innerHTML = head + dgKartuBiru(milik(), tok, pwTerbuka, hadir, saya());
     };
+    const muatToken = rows => {
+      const awal = new Date(A.now()); awal.setHours(0, 0, 0, 0);
+      const aktif = rows.filter(j => j.selesai >= awal.getTime());
+      if (!aktif.length || !TKA.dgTampil('kartu')) { tok = null; return Promise.resolve(); }
+      return A.call('pengawasan.token', { id_jadwal: aktif[0].id_jadwal }, { read: true })
+        .then(t => { tok = t; }).catch(e => { tok = { error: (e && e.message) || 'Gagal memuat token.' }; });
+    };
+    const muat = v => {
+      list = v; const rows = milik(); draw();
+      Promise.all([muatToken(rows), dgMuatHadir(rows.slice(0, 20), hadir)]).then(draw).catch(() => {});
+    };
+    TKA._pwRedraw = draw;
     draw();
-    D.swr('jadwal', v => { list = v; draw(); }).catch(U.err);
-    const t = setInterval(() => { if (!document.hidden) D.swr('jadwal', v => { list = v; draw(); }, 60000).catch(() => {}); }, 60000);
-    return () => clearInterval(t);
+    D.swr('jadwal', muat).catch(U.err);
+    const t = setInterval(() => { if (!document.hidden) D.swr('jadwal', muat, 60000).catch(() => {}); }, 60000);
+    return () => { clearInterval(t); TKA._pwRedraw = null; };
   });
 
   TKA.route(ST, 'jadwal', function (c) {
@@ -557,6 +672,7 @@ act.g_ke_paket_baru = () => {
     };
     c.root.innerHTML = U.skel(3, 70);
     TKA._jd = draw; TKA._jl = () => list; TKA._jset = v => { list = v; draw(); };
+    if (c.q.get('view') === 'kalender') jView = 'kalender';
     Promise.all([D.swr('jadwal', v => { list = v; draw(); }), D.swr('paket', () => {})]).then(() => { if (c.q.get('baru')) { history.replaceState(null, '', '#/jadwal'); jForm(null); } }).catch(U.err);
     const t = setInterval(() => { if (!document.hidden && TKA._jd) draw(); }, 30000);
     return () => { clearInterval(t); TKA._jd = null; TKA._jset = null; };
@@ -749,7 +865,7 @@ act.g_ke_paket_baru = () => {
       data.status.forEach(x => { hitung[x] = 0; });
       Object.keys(cur).forEach(id => { if (cur[id]) hitung[cur[id]]++; });
       const belum = Object.keys(cur).filter(id => !cur[id]).length;
-      return data.status.map(x => U.badge(x + ' ' + hitung[x], KH_WARNA[x])).join(' ') + ' ' + U.badge('Belum diisi ' + belum, 'neu');
+      return kartuHadirUbin(hitung, belum, false);
     };
     const baris = data.siswa.length ? data.siswa.map((s, i) => '<tr><td class="sm muted">' + (i + 1) + '</td><td><b>' + esc(s.nama) + '</b><div class="xs muted mono">' + esc(s.username) + ' · ' + esc(s.kelas) + '</div></td><td><select class="kv-sel" data-kh="' + esc(s.id) + '">' + pilihan(s.status || '') + '</select></td></tr>').join('')
       : '<tr><td colspan="3" class="sm muted">Belum ada siswa di kelas jadwal ini.</td></tr>';
@@ -765,14 +881,14 @@ act.g_ke_paket_baru = () => {
       return '<div class="card flat mb8"><div class="row sp"><b>' + esc(kn.label) + '</b><span class="xs muted">' + sudah.length + ' dari 2 penandatangan</span></div>' +
         (slot ? '<div class="ttd-row">' + slot + '</div>' : '<p class="xs muted">Belum ada tanda tangan.</p>') + pad + '</div>';
     }).join('') : '<p class="sm muted">Belum ada ruang atau kelas untuk ditandatangani.</p>';
-    const body = '<div class="kv-wrap"><div class="kv-head"><div class="kv-ic">' + I('how_to_reg') + '</div><div class="kv-hk">' + esc(j.kode) + '</div>' +
+    const body = '<div class="kv-wrap"><div class="kv-head" style="background:linear-gradient(135deg,' + TKA.wh('hero_a', '#1d4ed8') + ' 0%,' + TKA.wh('hero_b', '#60a5fa') + ' 100%)"><div class="kv-ic">' + I('how_to_reg') + '</div><div class="kv-hk">' + esc(j.kode) + '</div>' +
       '<div class="kv-ht">Daftar Hadir</div><div class="kv-hs">' + esc(j.paket) + ' · ' + U.tglJam(j.mulai) + '</div></div>' +
       '<svg class="kv-wave" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0,20 C100,48 300,-8 400,20 L400,40 L0,40 Z" fill="#faf9ff"/></svg>' +
       '<div class="kv-body"><div class="kv-chips" id="khRingkas">' + ringkas() + '</div>' +
       '<div class="kv-sec">Kehadiran siswa</div><div class="kv-tw"><table class="kv-tbl"><thead><tr><th>No</th><th>Siswa</th><th>Kehadiran</th></tr></thead><tbody>' + baris + '</tbody></table></div>' +
       '<div class="kv-sec">Ketertiban &amp; kelancaran</div>' + formKelas +
       '<div class="kv-sec">Tanda tangan digital</div>' + ttdHtml + '</div></div>';
-    const footer = '<button class="kv-ghost" id="khIsi" type="button">Isi kosong: Hadir</button><span class="grow"></span><button class="kv-ghost" data-a="m_close" type="button">Batal</button><button class="kv-pill" id="khSimpan" type="button">Simpan kehadiran</button>';
+    const footer = '<button class="kv-ghost" id="khIsi" type="button" style="color:' + TKA.wh('tombol_a', '#2563eb') + '">Isi kosong: Hadir</button><span class="grow"></span><button class="kv-ghost" data-a="m_close" type="button" style="color:' + TKA.wh('tombol_a', '#2563eb') + '">Batal</button><button class="kv-pill" id="khSimpan" type="button" style="background:linear-gradient(90deg,' + TKA.wh('tombol_a', '#1d4ed8') + ',' + TKA.wh('tombol_b', '#3b82f6') + ')">Simpan kehadiran</button>';
     const h = U.modal({ title: 'Daftar Hadir', sub: esc(j.kode), body: body, footer: footer });
     const refresh = () => { h.$('#khRingkas').innerHTML = ringkas(); };
     // ---- Tanda tangan: kanvas per ruang/kelas (hanya untuk penandatangan yang berhak) ----
