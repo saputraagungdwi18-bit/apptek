@@ -63,9 +63,27 @@
     if (ap) ap.setAttribute('content', judul);
   };
   // Bilah "Versi baru tersedia" di bawah halaman login (hanya saat belum masuk)
+  // Bilah di bawah halaman login: notifikasi update, tombol Pasang, atau petunjuk iPhone
   TKA.updRefresh = function () {
     const b = document.getElementById('updBar'); if (!b) return;
-    b.classList.toggle('hide', !(TKA._updatePending && !S.user));
+    const bisaTampil = !S.user && !pwaStandalone() && !TKA.installed;
+    const adaUpdate = !!TKA._updatePending;
+    const bisaPasang = !!TKA.installEvt;
+    const iosHint = !bisaPasang && pwaIos();
+    const tampil = bisaTampil && (adaUpdate || bisaPasang || iosHint);
+    b.classList.toggle('hide', !tampil);
+    if (!tampil) return;
+    const teks = document.getElementById('updTeks');
+    if (teks) teks.textContent = adaUpdate ? 'Versi baru tersedia. Muat ulang untuk memakai pembaruan.'
+      : (bisaPasang ? 'Pasang aplikasi ini di perangkat Anda.' : 'Di iPhone: ketuk Bagikan lalu Tambah ke Layar Utama.');
+    const bt = document.getElementById('updBtn'); if (bt) bt.classList.toggle('hide', !adaUpdate);
+    const bp = document.getElementById('updPasang'); if (bp) bp.classList.toggle('hide', !bisaPasang);
+  };
+  TKA.pasang = async function () {
+    const ev = TKA.installEvt; if (!ev) return;
+    ev.prompt();
+    try { const r = await ev.userChoice; if (r && r.outcome === 'accepted') TKA.installed = true; } catch (e) {}
+    TKA.installEvt = null; TKA.updRefresh();
   };
   TKA.showUpdate = function (reg) { TKA._updReg = reg; TKA._updatePending = true; TKA.updRefresh(); };
   TKA.updMuat = function () {
@@ -73,7 +91,10 @@
     const w = TKA._updReg && TKA._updReg.waiting;
     if (w) w.postMessage('skip'); else location.reload();
   };
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#updBtn')) TKA.updMuat(); });
+  document.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('#updBtn')) TKA.updMuat();
+    if (e.target.closest && e.target.closest('#updPasang')) TKA.pasang();
+  });
 
   // ------------------------------------------------------------ splash
   const splashT0 = Date.now();
@@ -129,7 +150,7 @@
       '<h1>' + esc(TKA.judulApp()) + '</h1><p id="lsub">' + esc(nm) + (st.tahun_ajaran ? ' · ' + esc(st.tahun_ajaran) : '') + '</p></header>' +
       '<main class="and-sheet"><div class="seg" id="lseg"><button data-a="l_role" data-r="siswa" class="on">Siswa</button><button data-a="l_role" data-r="guru">Pengawas</button><button data-a="l_role" data-r="admin">Admin</button></div>' +
       '<div id="lerr" class="alert err hide"></div><div class="col g16" id="lform"></div>' +
-      (pwaIos() ? '<p class="xs muted tc" style="margin:0">Di iPhone: ketuk Bagikan lalu <b>Tambah ke Layar Utama</b>.</p>' : '') + '<div class="links"><button data-a="h_tertib">' + I('gavel', 'sm') + 'Tata tertib</button><button data-a="h_bantuan">' + I('help', 'sm') + 'Bantuan</button><button data-a="h_uji">' + I('devices', 'sm') + 'Uji perangkat</button></div></main></div>';
+      '<div class="links"><button data-a="h_tertib">' + I('gavel', 'sm') + 'Tata tertib</button><button data-a="h_bantuan">' + I('help', 'sm') + 'Bantuan</button><button data-a="h_uji">' + I('devices', 'sm') + 'Uji perangkat</button></div></main></div>';
     if (msg) lerr(msg);
     loginForm('siswa');
     pwaRefresh();
@@ -169,8 +190,8 @@
     if (r && r.outcome === 'accepted') { TKA.installed = true; U.toast('Aplikasi sedang dipasang.', 'ok'); }
     pwaRefresh();
   };
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); TKA.installEvt = e; if (!started) pwaRefresh(); });
-  window.addEventListener('appinstalled', () => { TKA.installEvt = null; TKA.installed = true; pwaRefresh(); U.toast('Aplikasi sudah terpasang di perangkat Anda.', 'ok', 4000); });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); TKA.installEvt = e; if (!started) pwaRefresh(); TKA.updRefresh(); });
+  window.addEventListener('appinstalled', () => { TKA.installEvt = null; TKA.installed = true; pwaRefresh(); TKA.updRefresh(); U.toast('Aplikasi sudah terpasang di perangkat Anda.', 'ok', 4000); });
   function lerr(m) { const e = $('#lerr'); if (!e) return; e.innerHTML = I('error', 'sm') + '<span>' + esc(m) + '</span>'; e.classList.toggle('hide', !m); }
   function loginForm(role) {
     S.role = role;

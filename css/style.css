@@ -719,4 +719,7 @@ html:has(.and),body:has(.and){overflow-x:hidden}
 .upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + var(--safe-b,0px));z-index:300;display:flex;align-items:center;gap:12px;background:var(--brand-login,var(--primary-c));color:#fff;border-radius:14px;padding:12px 12px 12px 16px;box-shadow:0 10px 24px rgba(15,23,42,.25);width:min(92vw,440px);box-sizing:border-box;font-size:14px;line-height:20px}
 .upd span{flex:1;min-width:0}
 .upd button{background:#fff;color:var(--brand-login,var(--primary-c));border:0;border-radius:10px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;flex:none}
+.upd{flex-wrap:wrap}
+.upd button+button{margin-left:0}
+@media (max-width:420px){.upd{padding:12px;gap:10px}.upd span{flex-basis:100%}}
 
