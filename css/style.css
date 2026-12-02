@@ -723,3 +723,8 @@ html:has(.and),body:has(.and){overflow-x:hidden}
 .upd button+button{margin-left:0}
 @media (max-width:420px){.upd{padding:12px;gap:10px}.upd span{flex-basis:100%}}
 
+/* ---- Login HP: seluruh latar (termasuk area di bawah kartu) mengikuti warna halaman login; kartu tetap putih ---- */
+@media (max-width:639px){
+  html:has(.and),body:has(.and){background:var(--brand-login,var(--primary-c))}
+}
+

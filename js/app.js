@@ -34,10 +34,15 @@
     const r = document.documentElement.style;
     r.setProperty('--brand-login', TKA.warnaValid(S.setting.warna_login) || TKA.TEMA.bawaan);
     r.setProperty('--brand-side', TKA.warnaValid(S.setting.warna_sidebar) || TKA.TEMA.bawaan);
-    const tc = document.querySelector('meta[name="theme-color"]');
-    if (tc) tc.setAttribute('content', TKA.warnaValid(S.setting.warna_sidebar) || TKA.TEMA.bawaan);
+    TKA.setThemeMeta();
     if (TKA.applyManifest) TKA.applyManifest();
     if (TKA.updRefresh) TKA.updRefresh();
+  };
+  // Warna bilah status & navigasi (theme-color): warna halaman login saat belum masuk, warna sidebar setelah masuk
+  TKA.setThemeMeta = function () {
+    const tc = document.querySelector('meta[name="theme-color"]'); if (!tc) return;
+    const warna = S.user ? (TKA.warnaValid(S.setting.warna_sidebar) || TKA.TEMA.bawaan) : (TKA.warnaValid(S.setting.warna_login) || TKA.TEMA.bawaan);
+    tc.setAttribute('content', warna);
   };
   // Nama aplikasi saat dipasang mengikuti Judul aplikasi dari admin (manifest dibuat ulang saat judul berubah)
   TKA.applyManifest = function () {
