@@ -136,7 +136,7 @@
 
   TKA.route('guru', 'dashboard', function (c) {
     c.live();
-    let q = '', fabBuka = false;
+    let q = '', fabBuka = false, hidup = true;
     const saya = () => S.user.id;
     const hadir = {};
     const diawasiList = () => {
@@ -156,6 +156,7 @@
     const terapkanFab = () => { const w = c.root.querySelector('#dgFabW'); if (w) w.classList.toggle('open', fabBuka); };
     const tutupFab = () => { if (fabBuka) { fabBuka = false; terapkanFab(); } };
     const draw = () => {
+      if (!hidup) return;
       const b = S.boot || {}, st = b.stats || {}, jd = b.jadwal || [], now = A.now();
       const diawasi = diawasiList();
       const stats = [
@@ -193,12 +194,12 @@
       terapkanFab();
     };
     // Daftar hadir dimuat langsung di dashboard (tanpa perlu menekan Input Daftar Hadir)
-    const muat = () => dgMuatHadir(diawasiList().slice(0, 6), hadir).then(draw).catch(draw);
+    const muat = () => { if (!hidup) return; return dgMuatHadir(diawasiList().slice(0, 6), hadir).then(() => { if (hidup) draw(); }).catch(() => { if (hidup) draw(); }); };
     draw();
     muat();
     const t = setInterval(() => { if (!document.hidden) muat(); }, 30000);
     document.addEventListener('click', tutupFab);
-    return () => { clearInterval(t); document.removeEventListener('click', tutupFab); };
+    return () => { hidup = false; clearInterval(t); document.removeEventListener('click', tutupFab); };
   });
 
   // ============================================================ BANK SOAL
@@ -632,10 +633,12 @@ act.g_ke_paket_baru = () => {
     let list = null, hadir = {}, tok = null;
     const saya = () => S.user.id;
     const milik = () => (list || []).filter(j => (j.pengawas || []).indexOf(saya()) > -1).sort((a, b) => a.mulai - b.mulai);
+    let hidup = true;
     const draw = () => {
+      if (!hidup) return;
       const head = U.pageHead('Pengawasan', 'Ruang, waktu, mata pelajaran, dan daftar hadir ujian yang Anda awasi.');
       if (list === null) { c.root.innerHTML = head + '<div class="card">' + U.empty('hourglass_empty', 'Memuat jadwal…', '') + '</div>'; return; }
-      c.root.innerHTML = head + dgKartuBiru(milik(), tok, pwTerbuka, hadir, saya());
+      c.root.innerHTML = head + '<div style="margin-top:-18px">' + dgKartuBiru(milik(), tok, pwTerbuka, hadir, saya()) + '</div>';
     };
     const muatToken = rows => {
       const awal = new Date(A.now()); awal.setHours(0, 0, 0, 0);
@@ -645,14 +648,15 @@ act.g_ke_paket_baru = () => {
         .then(t => { tok = t; }).catch(e => { tok = { error: (e && e.message) || 'Gagal memuat token.' }; });
     };
     const muat = v => {
+      if (!hidup) return;
       list = v; const rows = milik(); draw();
-      Promise.all([muatToken(rows), dgMuatHadir(rows.slice(0, 20), hadir)]).then(draw).catch(() => {});
+      Promise.all([muatToken(rows), dgMuatHadir(rows.slice(0, 20), hadir)]).then(() => { if (hidup) draw(); }).catch(() => {});
     };
     TKA._pwRedraw = draw;
     draw();
     D.swr('jadwal', muat).catch(U.err);
     const t = setInterval(() => { if (!document.hidden) D.swr('jadwal', muat, 60000).catch(() => {}); }, 60000);
-    return () => { clearInterval(t); TKA._pwRedraw = null; };
+    return () => { hidup = false; clearInterval(t); TKA._pwRedraw = null; };
   });
 
   TKA.route(ST, 'jadwal', function (c) {

@@ -2,11 +2,11 @@
    - Cangkang aplikasi (HTML/CSS/JS/ikon) di-cache → aplikasi terbuka cepat dan tetap terbuka saat offline.
    - Permintaan ke Google Apps Script (POST) TIDAK PERNAH dicegat/di-cache: data & kunci jawaban selalu dari server.
    - Naikkan VERSI setiap kali Anda menerbitkan pembaruan agar cache lama dibuang. */
-const VERSI = 'tka-v91';
+const VERSI = 'tka-v93';
 const SHELL = ['./', './index.html', './css/style.css', './js/config.js', './js/ui.js', './js/api.js', './js/app.js', './js/siswa.js', './js/guru.js', './js/admin.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSI).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSI).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSI && k !== 'tka-font').map(k => caches.delete(k)))).then(() => self.clients.claim()));

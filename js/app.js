@@ -27,7 +27,7 @@
   TKA.warnaValid = v => (HEX.test(v || '') ? v : '');
   TKA.warnaDg = id => { const it = TKA.TEMA.dg.filter(x => x.id === id)[0]; return TKA.warnaValid(S.setting['dgw_' + id]) || (it ? it.def : '#1e3a5f'); };
   TKA.dgTampil = id => String(S.setting['dgv_' + id]) !== '0';
-  TKA.judulApp = () => S.setting.judul_aplikasi || 'SIMULASI TKA';
+  TKA.judulApp = () => S.setting.judul_aplikasi || 'CBT Simulasi TKA Sekolah';
   TKA.wh = (k, def) => TKA.warnaValid(S.setting['wh_' + k]) || def;
   // Warna login dan menu samping lewat variabel CSS agar langsung berlaku di semua halaman.
   TKA.applyTheme = function () {
@@ -36,7 +36,44 @@
     r.setProperty('--brand-side', TKA.warnaValid(S.setting.warna_sidebar) || TKA.TEMA.bawaan);
     const tc = document.querySelector('meta[name="theme-color"]');
     if (tc) tc.setAttribute('content', TKA.warnaValid(S.setting.warna_sidebar) || TKA.TEMA.bawaan);
+    if (TKA.applyManifest) TKA.applyManifest();
+    if (TKA.updRefresh) TKA.updRefresh();
   };
+  // Nama aplikasi saat dipasang mengikuti Judul aplikasi dari admin (manifest dibuat ulang saat judul berubah)
+  TKA.applyManifest = function () {
+    const judul = TKA.judulApp();
+    if (TKA._mfJudul === judul) return;
+    TKA._mfJudul = judul;
+    const base = new URL('./', location.href).href;
+    const warna = TKA.warnaValid(S.setting.warna_sidebar) || TKA.TEMA.bawaan;
+    const m = {
+      name: judul, short_name: judul, id: base, start_url: base + 'index.html', scope: base,
+      display: 'standalone', orientation: 'any', background_color: '#f5f7fa', theme_color: warna, lang: 'id',
+      icons: [
+        { src: base + 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: base + 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: base + 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+      ]
+    };
+    try {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
+      const link = document.querySelector('link[rel="manifest"]'); if (link) link.href = url;
+    } catch (e) {}
+    let ap = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (ap) ap.setAttribute('content', judul);
+  };
+  // Bilah "Versi baru tersedia" di bawah halaman login (hanya saat belum masuk)
+  TKA.updRefresh = function () {
+    const b = document.getElementById('updBar'); if (!b) return;
+    b.classList.toggle('hide', !(TKA._updatePending && !S.user));
+  };
+  TKA.showUpdate = function (reg) { TKA._updReg = reg; TKA._updatePending = true; TKA.updRefresh(); };
+  TKA.updMuat = function () {
+    TKA._reloadOnUpdate = true;
+    const w = TKA._updReg && TKA._updReg.waiting;
+    if (w) w.postMessage('skip'); else location.reload();
+  };
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#updBtn')) TKA.updMuat(); });
 
   // ------------------------------------------------------------ splash
   const splashT0 = Date.now();
@@ -370,7 +407,16 @@
       if (!S.boot) TKA.refreshBoot().then(() => route()).catch(e => { if (!e.code) U.err(e); });
       else TKA.refreshBoot().then(() => { if (!document.querySelector('.exam')) route(); }).catch(() => {});
     } else { localStorage.removeItem(AUTH); sessionStorage.removeItem(AUTH); showLogin(); }
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (TKA._reloadOnUpdate) location.reload(); });
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        if (reg.waiting && navigator.serviceWorker.controller) TKA.showUpdate(reg);
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing; if (!nw) return;
+          nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) TKA.showUpdate(reg); });
+        });
+      }).catch(() => {});
+    }
   };
   document.addEventListener('DOMContentLoaded', TKA.start);
 })();
