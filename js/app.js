@@ -47,13 +47,13 @@
   // Nama aplikasi saat dipasang mengikuti Judul aplikasi dari admin (manifest dibuat ulang saat judul berubah)
   TKA.applyManifest = function () {
     const judul = TKA.judulApp();
-    if (TKA._mfJudul === judul) return;
-    TKA._mfJudul = judul;
+    const warnaLogin = TKA.warnaValid(S.setting.warna_login) || TKA.TEMA.bawaan;
+    if (TKA._mfJudul === judul + '|' + warnaLogin) return;
+    TKA._mfJudul = judul + '|' + warnaLogin;
     const base = new URL('./', location.href).href;
-    const warna = TKA.warnaValid(S.setting.warna_sidebar) || TKA.TEMA.bawaan;
     const m = {
       name: judul, short_name: judul, id: base, start_url: base + 'index.html', scope: base,
-      display: 'standalone', orientation: 'any', background_color: '#f5f7fa', theme_color: warna, lang: 'id',
+      display: 'standalone', orientation: 'any', background_color: warnaLogin, theme_color: warnaLogin, lang: 'id',
       icons: [
         { src: base + 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
         { src: base + 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
