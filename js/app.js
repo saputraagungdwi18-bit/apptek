@@ -75,7 +75,7 @@
     const adaUpdate = !!TKA._updatePending;
     const bisaPasang = !!TKA.installEvt;
     const iosHint = !bisaPasang && pwaIos();
-    const tampil = bisaTampil && (adaUpdate || bisaPasang || iosHint);
+    const tampil = bisaTampil && adaUpdate;
     b.classList.toggle('hide', !tampil);
     if (!tampil) return;
     const teks = document.getElementById('updTeks');
@@ -88,7 +88,7 @@
     const ev = TKA.installEvt; if (!ev) return;
     ev.prompt();
     try { const r = await ev.userChoice; if (r && r.outcome === 'accepted') TKA.installed = true; } catch (e) {}
-    TKA.installEvt = null; TKA.updRefresh();
+    TKA.installEvt = null; TKA.updRefresh(); pwaRefresh();
   };
   TKA.showUpdate = function (reg) { TKA._updReg = reg; TKA._updatePending = true; TKA.updRefresh(); };
   TKA.updMuat = function () {
@@ -97,6 +97,7 @@
     if (w) w.postMessage('skip'); else location.reload();
   };
   document.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('#pwCardBtn')) TKA.pasang();
     if (e.target.closest && e.target.closest('#updBtn')) TKA.updMuat();
     if (e.target.closest && e.target.closest('#updPasang')) TKA.pasang();
   });
@@ -155,7 +156,7 @@
       '<h1>' + esc(TKA.judulApp()) + '</h1><p id="lsub">' + esc(nm) + (st.tahun_ajaran ? ' · ' + esc(st.tahun_ajaran) : '') + '</p></header>' +
       '<main class="and-sheet"><div class="seg" id="lseg"><button data-a="l_role" data-r="siswa" class="on">Siswa</button><button data-a="l_role" data-r="guru">Pengawas</button><button data-a="l_role" data-r="admin">Admin</button></div>' +
       '<div id="lerr" class="alert err hide"></div><div class="col g16" id="lform"></div>' +
-      '<div class="links"><button data-a="h_tertib">' + I('gavel', 'sm') + 'Tata tertib</button><button data-a="h_bantuan">' + I('help', 'sm') + 'Bantuan</button><button data-a="h_uji">' + I('devices', 'sm') + 'Uji perangkat</button></div></main></div>';
+      '<div class="pw-card hide" id="pwCard"><span class="pw-ic">' + I('install_mobile') + '</span><div class="pw-tx"><b>Pasang aplikasi</b><span class="xs muted" id="pwCardTeks"></span></div><button type="button" class="btn brand sm" id="pwCardBtn">Pasang</button></div>' + '<div class="links"><button data-a="h_tertib">' + I('gavel', 'sm') + 'Tata tertib</button><button data-a="h_bantuan">' + I('help', 'sm') + 'Bantuan</button><button data-a="h_uji">' + I('devices', 'sm') + 'Uji perangkat</button></div></main></div>';
     if (msg) lerr(msg);
     loginForm('siswa');
     pwaRefresh();
@@ -178,13 +179,25 @@
     if (/safari/i.test(ua)) return 'Di Mac: pilih menu File lalu Tambahkan ke Dock.';
     return 'Untuk memasang di komputer, gunakan Chrome atau Edge.';
   }
+  // Kartu "Pasang aplikasi" untuk desktop dan HP; teks dan ikon mengikuti perangkat
   function pwaRefresh() {
-    const card = document.getElementById('pwa'); if (!card) return;
-    if (TKA.installed || pwaStandalone()) { card.classList.add('hide'); return; }
-    card.classList.remove('hide');
-    const btn = card.querySelector('[data-a="l_install"]'), teks = document.getElementById('pwaTeks');
-    if (TKA.installEvt) { if (btn) btn.classList.remove('hide'); if (teks) teks.textContent = 'Buka cepat dari layar utama dan tetap bisa dipakai saat offline.'; }
-    else { if (btn) btn.classList.add('hide'); if (teks) teks.textContent = pwaPetunjuk(); }
+    const card = document.getElementById('pwCard'); if (!card) return;
+    const tampil = !pwaStandalone() && !TKA.installed;
+    card.classList.toggle('hide', !tampil);
+    if (!tampil) return;
+    const perangkat = pwaPerangkat();
+    const ic = card.querySelector('.pw-ic'); if (ic) ic.innerHTML = I(perangkat === 'desktop' ? 'install_desktop' : 'install_mobile');
+    const teks = document.getElementById('pwCardTeks');
+    const btn = document.getElementById('pwCardBtn');
+    if (TKA.installEvt) {
+      if (teks) teks.textContent = perangkat === 'desktop'
+        ? 'Buka cepat dari desktop dan tetap bisa dipakai saat offline.'
+        : 'Buka cepat dari layar utama dan tetap bisa dipakai saat offline.';
+      if (btn) btn.classList.remove('hide');
+    } else {
+      if (teks) teks.textContent = pwaIos() ? 'Di iPhone: ketuk Bagikan lalu Tambah ke Layar Utama.' : pwaPetunjuk();
+      if (btn) btn.classList.add('hide');
+    }
   }
   function showPwa(on) { if (on) pwaRefresh(); else { const b = document.getElementById('pwa'); if (b) b.classList.add('hide'); } }
   TKA.actions.l_install = async () => {
