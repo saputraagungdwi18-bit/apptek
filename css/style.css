@@ -738,3 +738,28 @@ html:has(.and),body:has(.and){overflow-x:hidden}
 .pw-card .btn{flex:none;padding:10px 18px;border-radius:12px}
 .pw-card .btn.hide{display:none!important}
 
+/* ---- Halaman login: tidak bisa digulir dan pas dengan layar (desktop & HP) ---- */
+html:has(.and),body:has(.and){height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+.and{height:100vh;height:100dvh;min-height:0;overflow:hidden;box-sizing:border-box}
+.and-sheet{min-height:0}
+@media (max-width:639px){
+  .and{justify-content:flex-start}
+  .and-top{padding:calc(16px + var(--safe-t,0px)) 16px 30px}
+  .and-top .logo{width:52px;height:52px;border-radius:16px}
+  .and-top .logo .i{font-size:26px}
+  .and-top h1{font-size:20px;line-height:26px;margin-top:8px}
+  .and-top p{font-size:12px;margin-top:2px}
+  .and-sheet{margin:-22px 12px 10px;padding:14px 16px 12px;gap:10px;border-radius:20px}
+  .and .field input,.and .input{height:46px}
+  .and .links{margin-top:0}
+  .pw-card{padding:10px 12px;gap:10px}
+  .pw-ic .i{font-size:26px}
+  .pw-tx b{font-size:14px}
+  .pw-tx .xs{font-size:11px;line-height:15px}
+  .pw-card .btn{padding:8px 14px}
+}
+@media (min-width:1024px){
+  .and-top{padding-top:64px;padding-bottom:36px}
+  .and-sheet{margin:-28px auto 0}
+}
+

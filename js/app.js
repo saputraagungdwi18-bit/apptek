@@ -96,6 +96,13 @@
     const w = TKA._updReg && TKA._updReg.waiting;
     if (w) w.postMessage('skip'); else location.reload();
   };
+  // Halaman login tidak bisa diperbesar (cubit/pinch) dan ketuk dua kali juga tidak memperbesar
+  ['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => { if (document.querySelector('.and')) e.preventDefault(); }, { passive: false }));
+  let ketukTerakhir = 0;
+  document.addEventListener('touchend', e => {
+    if (!document.querySelector('.and')) return;
+    const now = Date.now(); if (now - ketukTerakhir < 350) e.preventDefault(); ketukTerakhir = now;
+  }, { passive: false });
   document.addEventListener('click', e => {
     if (e.target.closest && e.target.closest('#pwCardBtn')) TKA.pasang();
     if (e.target.closest && e.target.closest('#updBtn')) TKA.updMuat();
