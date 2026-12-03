@@ -98,6 +98,12 @@
   };
   // Halaman login tidak bisa diperbesar (cubit/pinch) dan ketuk dua kali juga tidak memperbesar
   ['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => { if (document.querySelector('.and')) e.preventDefault(); }, { passive: false }));
+  // Desktop (mouse & keyboard): zoom dengan Ctrl + scroll atau Ctrl + (+ / - / 0) dicegah di seluruh aplikasi
+  const desktopMouse = () => !window.matchMedia('(pointer: coarse)').matches;
+  document.addEventListener('wheel', e => { if ((e.ctrlKey || e.metaKey) && desktopMouse()) e.preventDefault(); }, { passive: false });
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && desktopMouse() && ['+', '-', '=', '0', 'Add', 'Subtract'].indexOf(e.key) > -1) e.preventDefault();
+  });
   let ketukTerakhir = 0;
   document.addEventListener('touchend', e => {
     if (!document.querySelector('.and')) return;
