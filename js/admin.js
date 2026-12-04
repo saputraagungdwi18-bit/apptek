@@ -353,7 +353,9 @@
           WARNA('warna_sidebar', 'Menu samping (sidebar)', 'Latar menu samping guru dan admin.', TKA.TEMA.bawaan) +
           '<div class="mt8"><h3>Dashboard guru</h3><span class="xs muted">Saklar mematikan tampilan. Judul dan ikon bisa diganti; ikon berupa nama Material Symbols atau URL gambar https. Untuk kartu biru, warna mengatur latarnya; untuk lainnya, warna mengatur ikon.</span></div>' +
           baris +
-          '<div><h3>Jendela Daftar Hadir</h3><span class="xs muted">Warna header, tombol Simpan, dan ikon status pada jendela Daftar Hadir.</span></div>' + whBaris + '<div><button class="btn sec sm" data-a="a_tema_reset">' + I('restart_alt', 'sm') + 'Kembalikan bawaan</button></div></div>';
+          '<div><h3>Jendela Daftar Hadir</h3><span class="xs muted">Warna header, tombol Simpan, dan ikon status pada jendela Daftar Hadir.</span></div>' + whBaris + '<div><button class="btn sec sm" data-a="a_tema_reset">' + I('restart_alt', 'sm') + 'Kembalikan bawaan</button></div>' +
+          '<div style="margin-top:20px"><h3>Manifest Android</h3><span class="xs muted">Unduh berkas manifest.json dengan nama aplikasi dan warna halaman login yang tersimpan. Ganti berkas frontend/manifest.json di GitHub, lalu pasang ulang aplikasi di Android.</span></div>' +
+          '<div><button class="btn brand sm" data-a="a_manifest_unduh">' + I('download', 'sm') + 'Unduh manifest.json</button></div></div>';
       }
       if (tab === 'sistem') return info ? '<div class="col g16"><div class="row sp sm"><span class="muted">Versi aplikasi</span><b>' + esc(info.versi) + '</b></div><div class="row sp sm"><span class="muted">Database (Supabase)</span><span><span class="mono">' + esc(info.spreadsheet_id) + '</span> ' + (info.spreadsheet_url ? '<a class="b" target="_blank" rel="noopener" href="' + esc(info.spreadsheet_url) + '">Buka ↗</a>' : '') + '</span></div><div class="row sp sm"><span class="muted">Akses darurat</span>' + U.badge(info.darurat ? 'Terkonfigurasi' : 'Belum', info.darurat ? 'ok' : 'warn') + '</div><div class="row sp sm"><span class="muted">Eksekusi hari ini (perkiraan)</span><b>' + U.rb((S.boot.sistem || {}).eksekusi_hari_ini || 0) + '</b></div><hr style="border:0;border-top:1px solid var(--line);width:100%"><div class="row g8 wrap"><button class="btn sec" data-a="a_cache" data-o="warmup">' + I('local_fire_department') + 'Panaskan cache</button><button class="btn dsec" data-a="a_cache" data-o="flush">' + I('delete_sweep') + 'Kosongkan cache</button></div><p class="xs muted">Cache dikosongkan bila Anda mengubah data langsung di Google Sheets. Rahasia (kunci sesi, sandi darurat) hanya ada di Script Properties dan tidak pernah tampil di sini.</p></div>' : U.skel(3, 36);
       if (tab === 'pengawas') return renderPengawas(pw);
@@ -378,6 +380,26 @@
     }
     return () => { TKA._sv = null; TKA._redraw = null; TKA._pwLoad = null; clearInterval(pwTimer); };
   });
+  // Unduh manifest.json sesuai pengaturan tersimpan (nama = Judul aplikasi, warna = Warna halaman login)
+  act.a_manifest_unduh = () => {
+    const judul = TKA.judulApp();
+    const warna = TKA.warnaValid(S.setting.warna_login) || TKA.TEMA.bawaan;
+    const m = {
+      name: judul, short_name: judul, version: TKA.APP_VER, id: './', start_url: './index.html', scope: './',
+      display: 'standalone', orientation: 'any', background_color: warna, theme_color: warna, lang: 'id',
+      icons: [
+        { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+      ]
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(m, null, 2) + '\n'], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'manifest.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    U.toast('manifest.json diunduh. Pastikan pengaturan sudah disimpan.', 'ok', 5000);
+  };
   act.a_tema_reset = () => {
     const sv = TKA._sv; if (!sv) return;
     TKA.TEMA.dg.forEach(x => { sv['dgv_' + x.id] = '1'; sv['dgw_' + x.id] = ''; sv['dgj_' + x.id] = ''; sv['dgi_' + x.id] = ''; });

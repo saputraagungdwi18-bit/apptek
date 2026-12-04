@@ -23,6 +23,8 @@
   };
   TKA.dgJudul = id => { const it = TKA.TEMA.dg.filter(x => x.id === id)[0]; return String(S.setting['dgj_' + id] || '').trim() || (it ? it.label : id); };
   TKA.dgIkon = id => { const it = TKA.TEMA.dg.filter(x => x.id === id)[0]; return String(S.setting['dgi_' + id] || '').trim() || (it && it.ikon) || 'help'; };
+  // Versi aplikasi untuk manifest (ditampilkan Windows/Chrome pada aplikasi terpasang). Samakan dengan APP_VERSION di backend/Core.gs
+  TKA.APP_VER = '5.0.0';
   const HEX = /^#[0-9a-f]{6}$/i;
   TKA.warnaValid = v => (HEX.test(v || '') ? v : '');
   TKA.warnaDg = id => { const it = TKA.TEMA.dg.filter(x => x.id === id)[0]; return TKA.warnaValid(S.setting['dgw_' + id]) || (it ? it.def : '#1e3a5f'); };
@@ -52,7 +54,7 @@
     TKA._mfJudul = judul + '|' + warnaLogin;
     const base = new URL('./', location.href).href;
     const m = {
-      name: judul, short_name: judul, id: base, start_url: base + 'index.html', scope: base,
+      name: judul, short_name: judul, version: TKA.APP_VER, id: base, start_url: base + 'index.html', scope: base,
       display: 'standalone', orientation: 'any', background_color: warnaLogin, theme_color: warnaLogin, lang: 'id',
       icons: [
         { src: base + 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

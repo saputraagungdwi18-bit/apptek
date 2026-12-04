@@ -55,6 +55,11 @@
     const grup = '<span class="tb-grup">' + baris.map(l => '<span class="tb-item">' + esc(l) + '</span>').join('') + '</span>';
     return '<div class="tb" role="marquee" aria-label="Teks berjalan"><div class="tb-run" style="animation-duration:' + kecepatan + 's">' + grup + grup + '</div></div>';
   }
+  // Teks nilai: poin bila tersedia; jika tidak (data lama), tampilkan skor skala 100
+  function poinTeks(raih, maks, skor) {
+    if (skor === null || skor === undefined) return '—';
+    return Number(maks) > 0 ? Math.round(Number(raih) || 0) + ' / ' + Math.round(Number(maks)) + ' poin' : Math.round(Number(skor) || 0) + ' / 100';
+  }
   TKA.route('siswa', 'beranda', function (c) {
     c.live();
     const draw = () => {
@@ -148,7 +153,7 @@
       c.root.innerHTML = U.pageHead('Riwayat ujian', 'Semua hasil yang pernah Anda kerjakan.') +
         '<div class="card pad0"><div class="filters"><div class="grow"><input class="input" id="rq" placeholder="Cari paket atau mapel…" value="' + esc(rq) + '" data-i="s_rq" data-ev="input"></div></div>' +
         (pg.length ? '<div class="tw"><table><thead><tr><th>Tanggal</th><th>Paket</th><th>Mapel</th><th>Skor</th><th>Benar / Salah / Kosong</th><th>Status</th><th></th></tr></thead><tbody>' +
-          pg.map(r => '<tr><td class="sm">' + U.tglJam(r.selesai) + '</td><td><b>' + esc(r.nama) + '</b><div class="xs muted">' + (r.resmi ? 'Ujian resmi' : 'Latihan') + '</div></td><td>' + esc(r.mapel) + '</td><td><b style="color:var(--primary-c);font-size:17px">' + (r.skor === null ? '—' : (r.poin_raih + ' / ' + r.poin_maks + ' poin')) + '</b><div class="xs muted">' + (r.skor === null ? '' : r.skor + '%') + '</div></td><td class="sm">' + r.benar + ' / ' + r.salah + ' / ' + r.kosong + '</td><td>' + (r.skor === null ? U.badge('Menunggu', 'neu') : U.badge(r.lulus ? 'Lulus' : 'Belum lulus', r.lulus ? 'ok' : 'bad')) + '</td><td class="tr"><button class="btn sec sm" data-go="hasil/' + r.id_sesi + '">Detail</button></td></tr>').join('') + '</tbody></table></div>' + U.pager(all.length, rpage, per, 's_rp')
+          pg.map(r => '<tr><td class="sm">' + U.tglJam(r.selesai) + '</td><td><b>' + esc(r.nama) + '</b><div class="xs muted">' + (r.resmi ? 'Ujian resmi' : 'Latihan') + '</div></td><td>' + esc(r.mapel) + '</td><td><b style="color:var(--primary-c);font-size:17px">' + poinTeks(r.poin_raih, r.poin_maks, r.skor) + '</b><div class="xs muted">' + (r.skor === null ? '' : r.skor + '%') + '</div></td><td class="sm">' + r.benar + ' / ' + r.salah + ' / ' + r.kosong + '</td><td>' + (r.skor === null ? U.badge('Menunggu', 'neu') : U.badge(r.lulus ? 'Lulus' : 'Belum lulus', r.lulus ? 'ok' : 'bad')) + '</td><td class="tr"><button class="btn sec sm" data-go="hasil/' + r.id_sesi + '">Detail</button></td></tr>').join('') + '</tbody></table></div>' + U.pager(all.length, rpage, per, 's_rp')
           : U.empty('history', 'Belum ada riwayat ujian', 'Hasil akan muncul setelah Anda mengumpulkan ujian.', '<a class="btn mt16" href="#/paket">Mulai latihan</a>')) + '</div>';
       const e = $('#rq'); if (e && rq) { e.focus(); e.setSelectionRange(rq.length, rq.length); }
     };
@@ -458,7 +463,7 @@
       const sel = hFilter === 'semua' ? rv : rv.filter(r => hFilter === 'benar' ? r.jawaban === r.kunci : hFilter === 'salah' ? r.jawaban && r.jawaban !== r.kunci : hFilter === 'kosong' ? !r.jawaban : r.ragu);
       c.root.innerHTML = '<div class="row mb16"><a class="btn ghost sm" href="#/riwayat">' + I('arrow_back', 'sm') + 'Riwayat</a></div>' +
         '<div class="hero"><div class="row sp wrap"><div><div class="up" style="color:var(--on-primary-c)">' + esc(h.paket.mapel) + ' · ' + esc(h.paket.kode || '') + '</div><h2 style="color:#fff;margin-top:4px">' + esc(h.paket.nama) + '</h2><p class="sm" style="color:var(--on-primary-c)">Dikumpulkan ' + U.tglJam(h.selesai) + '</p></div>' +
-        (h.skor === null ? '' : '<span class="badge ' + (lulus ? 'ok' : 'bad') + '" style="font-size:13px;padding:6px 12px">' + (lulus ? 'Lulus KKM' : 'Belum lulus KKM') + '</span>') + '</div><div class="row g24 wrap mt16" style="align-items:flex-end"><div><div class="score">' + (h.skor === null ? '—' : (h.poin_raih + ' <small style="font-size:18px">/ ' + h.poin_maks + ' poin</small>')) + '</div><div class="sm" style="color:var(--on-primary-c)">' + (h.skor === null ? 'Nilai belum diumumkan' : 'Skor ' + h.skor + ' (skala 100) · KKM ' + h.kkm) + '</div></div>' +
+        (h.skor === null ? '' : '<span class="badge ' + (lulus ? 'ok' : 'bad') + '" style="font-size:13px;padding:6px 12px">' + (lulus ? 'Lulus KKM' : 'Belum lulus KKM') + '</span>') + '</div><div class="row g24 wrap mt16" style="align-items:flex-end"><div><div class="score">' + (h.skor === null ? '—' : (Number(h.poin_maks) > 0 ? h.poin_raih + ' <small style="font-size:18px">/ ' + h.poin_maks + ' poin</small>' : h.skor + ' <small style="font-size:18px">/ 100</small>')) + '</div><div class="sm" style="color:var(--on-primary-c)">' + (h.skor === null ? 'Nilai belum diumumkan' : 'Skor ' + h.skor + ' (skala 100) · KKM ' + h.kkm) + '</div></div>' +
         (h.resmi && h.skor !== null ? '<div class="sm" style="color:#fff"><div class="bb" style="font-size:22px">#' + h.peringkat + '</div>peringkat dari ' + h.peserta + ' peserta</div>' : '') + '</div></div>' +
         '<div class="grid gs4 keep2 mt16">' + U.stat('check_circle', h.benar, 'Benar', 'ok') + U.stat('cancel', h.salah, 'Salah', 'bad') + U.stat('radio_button_unchecked', h.kosong, 'Tidak dijawab') + U.stat('schedule', h.durasi + ' mnt', 'Waktu pengerjaan · akurasi ' + h.akurasi + '%') + '</div>' +
         '<div class="grid g2 mt16" style="align-items:start"><div class="card"><h4 class="mb8">' + (h.skor === null ? 'Ringkasan' : 'Perbandingan') + '</h4>' + cmp('Skor Anda (skala 100)', h.skor, 'var(--primary-c)') + cmp('Rata-rata peserta', h.rata_paket, '#94a3b8') + cmp('Skor tertinggi', h.tertinggi, 'var(--success)') + cmp('KKM', h.kkm, 'var(--secondary)') + '</div>' +

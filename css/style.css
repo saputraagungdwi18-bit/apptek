@@ -664,9 +664,9 @@ body:has(.and){background:var(--brand-login,var(--primary-c))}
 @media (prefers-reduced-motion: reduce){.tb-run{animation:none}.tb{overflow-x:auto}}
 
 /* ---- Tombol utama di seluruh aplikasi mengikuti warna sidebar (Pengaturan → Tampilan) ---- */
-.btn:not(.sec):not(.ghost):not(.danger):not(.dsec){background:var(--brand-side,var(--primary-c))}
-.btn:not(.sec):not(.ghost):not(.danger):not(.dsec):hover{background:var(--brand-side,var(--primary-c));filter:brightness(.9)}
-.btn:not(.sec):not(.ghost):not(.danger):not(.dsec):active{background:var(--brand-side,var(--primary-c));filter:brightness(.8)}
+.btn:not(.sec):not(.ghost):not(.danger):not(.dsec):not(.flag){background:var(--brand-side,var(--primary-c))}
+.btn:not(.sec):not(.ghost):not(.danger):not(.dsec):not(.flag):hover{background:var(--brand-side,var(--primary-c));filter:brightness(.9)}
+.btn:not(.sec):not(.ghost):not(.danger):not(.dsec):not(.flag):active{background:var(--brand-side,var(--primary-c));filter:brightness(.8)}
 
 /* ---- Login di HP: tata letak seperti rancangan (logo kecil, kartu melengkung di atas) ---- */
 @media (max-width:639px){
@@ -762,4 +762,9 @@ html:has(.and),body:has(.and){height:100%;overflow:hidden;overscroll-behavior:no
   .and-top{padding-top:64px;padding-bottom:36px}
   .and-sheet{margin:-28px auto 0}
 }
+
+/* ---- Tombol di kartu hero siswa tetap putih dengan teks kontras (tidak tertimpa warna tombol utama) ---- */
+.sh-hero .btn:not(.sec):not(.ghost):not(.danger):not(.dsec){background:#fff;color:var(--sh-deep);border-color:#fff}
+.sh-hero .btn:not(.sec):not(.ghost):not(.danger):not(.dsec):hover,.sh-hero .btn:not(.sec):not(.ghost):not(.danger):not(.dsec):active{background:#fff;color:var(--sh-deep);filter:brightness(.96)}
+.sh-hero .btn:disabled{opacity:.75}
 
