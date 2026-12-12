@@ -777,7 +777,8 @@ act.g_ke_paket_baru = () => {
     if (!pv.peserta) {
       if (!(await U.confirm('Hapus jadwal ini?', { danger: true, ok: 'Hapus' }))) return;
       await A.call('jadwal.delete', { id_jadwal: id });
-      D.invalidate('jadwal'); await D.fetch('jadwal'); U.toast('Jadwal dihapus.', 'ok'); if (TKA._jd) TKA.go('jadwal');
+      U.toast('Jadwal dihapus.', 'ok');
+      D.invalidate('jadwal'); D.fetch('jadwal').then(() => { if (TKA._jd) TKA.go('jadwal'); }).catch(() => {});
       return;
     }
     if (!isAdmin()) return U.toast('Jadwal sudah punya ' + pv.peserta + ' peserta. Hubungi admin untuk menghapusnya.', 'warn', 6000);
@@ -786,7 +787,7 @@ act.g_ke_paket_baru = () => {
       rincian: [pv.peserta + ' peserta (sesi pengerjaan)', pv.hasil + ' hasil & nilai siswa'],
       peringatan: pv.mengerjakan ? pv.mengerjakan + ' siswa sedang mengerjakan sekarang. Pekerjaan mereka akan terputus dan tidak dinilai.' : '',
       sukses: 'Jadwal dan seluruh hasilnya telah dihapus.',
-      jalankan: async () => { await A.call('jadwal.delete', { id_jadwal: id, paksa: true }); D.invalidate('jadwal'); await D.fetch('jadwal'); TKA.refreshBoot().catch(() => {}); if (TKA._jd) TKA.go('jadwal'); }
+      jalankan: async () => { await A.call('jadwal.delete', { id_jadwal: id, paksa: true }); D.invalidate('jadwal'); D.fetch('jadwal').then(() => { if (TKA._jd) TKA.go('jadwal'); }).catch(() => {}); TKA.refreshBoot().catch(() => {}); }
     });
   };
   function tokenBaru() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
@@ -904,7 +905,7 @@ act.g_ke_paket_baru = () => {
     else if (h.el.querySelector('#jpgw')) body.pengawas = U.$$('#jpgw input:checked', h.el).map(i => i.value);
     if (h.jid) body.id_jadwal = h.jid;
     el.disabled = true;
-    try { const r = await A.call('jadwal.save', body); h.close(); D.invalidate('jadwal'); const fresh = await D.fetch('jadwal'); U.toast('Jadwal tersimpan. Token: ' + (r.token || body.token), 'ok', 5000); if (TKA._jset) TKA._jset(fresh); else if (TKA._jd) TKA._jd(); } catch (e) { el.disabled = false; U.err(e); }
+    try { const r = await A.call('jadwal.save', body); h.close(); U.toast('Jadwal tersimpan. Token: ' + (r.token || body.token), 'ok', 5000); D.invalidate('jadwal'); D.fetch('jadwal').then(fresh => { if (TKA._jset) TKA._jset(fresh); else if (TKA._jd) TKA._jd(); }).catch(() => {}); } catch (e) { el.disabled = false; U.err(e); }
   };
 
   // ============================================================ MONITORING LIVE
