@@ -125,6 +125,45 @@
     setTimeout(() => { s.classList.add('out'); setTimeout(() => s.remove(), 550); }, tunggu);
   };
 
+  // Tarik ke bawah di halaman masuk: tampilkan logo berputar lalu muat ulang aplikasi (splash tampil lagi).
+  let tarikAktif = false;
+  function pasangTarikSegarkan() {
+    if (TKA._tarik) return; TKA._tarik = true;
+    const ind = document.createElement('div');
+    ind.id = 'tarikSplash';
+    ind.innerHTML = '<div class="ts-ring"><img src="icons/icon-192.png" alt=""></div><div class="ts-txt">Tarik untuk memuat ulang</div>';
+    document.body.appendChild(ind);
+    const teks = ind.querySelector('.ts-txt');
+    let y0 = 0, dy = 0, aktif = false, sibuk = false;
+    const layarMasuk = () => !!document.getElementById('lform');
+    document.addEventListener('touchstart', e => {
+      if (sibuk || !layarMasuk() || window.scrollY > 0) return;
+      y0 = e.touches[0].clientY; dy = 0; aktif = true;
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (!aktif) return;
+      dy = Math.max(0, e.touches[0].clientY - y0);
+      if (dy <= 0) return;
+      ind.style.opacity = String(Math.min(1, dy / 80));
+      ind.style.transform = 'translate(-50%,' + Math.min(dy, 170) * 0.6 + 'px)';
+      ind.classList.toggle('siap', dy >= 110);
+      teks.textContent = dy >= 110 ? 'Lepaskan untuk memuat ulang' : 'Tarik untuk memuat ulang';
+    }, { passive: true });
+    const selesai = () => {
+      if (!aktif) return; aktif = false;
+      if (dy >= 110 && !sibuk) {
+        sibuk = true; ind.classList.remove('siap'); ind.classList.add('muat');
+        teks.textContent = 'Memuat ulang…';
+        setTimeout(() => location.reload(), 700);
+      } else {
+        ind.style.transform = 'translate(-50%,0)'; ind.style.opacity = '0';
+      }
+      dy = 0;
+    };
+    document.addEventListener('touchend', selesai, { passive: true });
+    document.addEventListener('touchcancel', selesai, { passive: true });
+  }
+
   // ------------------------------------------------------------ sesi
   const tokExp = t => { try { return JSON.parse(atob(String(t).split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).x || 0; } catch (e) { return 0; } };
   // Sesi selalu disimpan di penyimpanan lokal perangkat, sehingga aplikasi tetap masuk setelah ditutup.
@@ -171,6 +210,7 @@
       '<div class="pw-card hide" id="pwCard"><span class="pw-ic">' + I('install_mobile') + '</span><div class="pw-tx"><b>Pasang aplikasi</b><span class="xs muted" id="pwCardTeks"></span></div><button type="button" class="btn brand sm" id="pwCardBtn">Pasang</button></div>' + '<div class="links"><button data-a="h_tertib">' + I('gavel', 'sm') + 'Tata tertib</button><button data-a="h_bantuan">' + I('help', 'sm') + 'Bantuan</button><button data-a="h_uji">' + I('devices', 'sm') + 'Uji perangkat</button></div></main></div>';
     if (msg) lerr(msg);
     loginForm('siswa');
+    pasangTarikSegarkan();
     pwaRefresh();
     // "bangunkan" server Apps Script sejak halaman login terbuka (mengurangi cold start saat menekan Masuk)
     A.call('ping', {}, { read: true, retry: 1 }).then(j => { pubSetting(j.setting); const e = $('#lsub'); if (e) e.textContent = (j.setting.nama_sekolah || '') + (j.setting.tahun_ajaran ? ' · ' + j.setting.tahun_ajaran : ''); }).catch(() => {});
