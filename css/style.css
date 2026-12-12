@@ -768,3 +768,43 @@ html:has(.and),body:has(.and){height:100%;overflow:hidden;overscroll-behavior:no
 .sh-hero .btn:not(.sec):not(.ghost):not(.danger):not(.dsec):hover,.sh-hero .btn:not(.sec):not(.ghost):not(.danger):not(.dsec):active{background:#fff;color:var(--sh-deep);filter:brightness(.96)}
 .sh-hero .btn:disabled{opacity:.75}
 
+
+/* ---- Dashboard guru (sederhana) ---- */
+.dgx-live{display:flex;align-items:center;gap:14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:16px;margin-bottom:24px;color:var(--ink);text-decoration:none}
+.dgx-live > div{flex:1;min-width:0;display:grid;gap:2px}
+.dgx-live b{font-size:15px}
+.dgx-live > div span{font-size:13px;color:var(--muted)}
+.dgx-dot{width:10px;height:10px;border-radius:50%;background:#059669;box-shadow:0 0 0 4px #d1fae5;flex:none}
+.dgx-idle{color:var(--muted);font-size:14px;margin:0 0 24px}
+.dgx-sec{margin-bottom:24px}
+.dgx-sec h3{font-size:14px;font-weight:600;color:var(--muted);margin:0 0 10px}
+.dgx-list,.dgx-menus{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.dgx-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 16px;text-decoration:none;color:var(--ink);border-top:1px solid var(--line)}
+.dgx-row:first-child{border-top:0}
+.dgx-jam{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.dgx-isi{display:grid;gap:2px;min-width:0}
+.dgx-isi b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dgx-isi > span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dgx-st{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.dgx-st.dgx-live{background:#d1fae5;color:#065f46}
+.dgx-st.dgx-akan{background:#fef3c7;color:#92400e}
+.dgx-st.dgx-selesai{background:#f1f5f9;color:var(--muted)}
+.dgx-kosong{font-size:14px;color:var(--muted);margin:0;padding:16px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.dgx-menu{display:flex;align-items:center;gap:12px;padding:14px 16px;text-decoration:none;color:var(--ink);font-size:15px;font-weight:500;border-top:1px solid var(--line)}
+.dgx-menu:first-child{border-top:0}
+.dgx-menu > span{flex:1}
+.dgx-menu .i{color:var(--brand-side,#1e3a5f)}
+.dgx-menu .i:last-child{color:var(--muted)}
+
+/* Kartu pengawasan: Token di kanan, Ruang dihapus */
+.kb-top{grid-template-columns:minmax(0,1fr) auto}
+.kb-tok{justify-self:end}
+@media(max-width:640px){.kb-top{grid-template-columns:1fr}.kb-tok{justify-self:stretch}}
+
+/* Menu dashboard: teks rata kiri */
+.dgx-menu > span{flex:1;text-align:left}
+
+/* Baris jadwal dashboard: ruang dan pengawasnya per baris */
+.dgx-rp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:2px 0}
+.dgx-rp b{white-space:nowrap}
+.dgx-rp span{color:var(--muted);font-size:13px}

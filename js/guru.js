@@ -113,10 +113,6 @@
     const tokHtml = tok && tok.token
       ? '<div class="kb-tok"><div class="kb-tl">Token</div><div class="kb-tv">' + esc(tok.token) + '</div><div class="kb-ts">Berganti dalam ' + mmss(tok.sisa) + '</div></div>'
       : '<div class="kb-tok"><div class="kb-tl">Token</div><div class="kb-ts" title="' + esc((tok && tok.error) || '') + '">' + (tok && tok.error ? 'Belum dapat dimuat' : 'Tidak ada jadwal aktif') + '</div></div>';
-    const ruangList = [...new Set(aktif.map(j => ruangUntukPengawas(j, saya)).filter(Boolean))];
-    const pertama = aktif[0];
-    const ruangHtml = '<div class="kb-tok kb-ruang"><div class="kb-tl">Ruang</div><div class="kb-tv">' + (ruangList.length ? esc(ruangList.join(' · ')) : '—') + '</div>' +
-      '<div class="kb-ts">' + (pertama ? U.jam(pertama.mulai) + ' – ' + U.jam(pertama.selesai) : 'Tidak ada jadwal aktif') + '</div></div>';
     const aksi = [
       TKA.menuGuruOff('menu_jadwal_guru') ? '' : '<a href="#/jadwal">' + U.i('event') + '<span>Jadwal</span></a>',
       dgAksiOn('monitoring') ? '<a href="#/monitoring">' + U.i('monitor_heart') + '<span>Monitoring</span></a>' : '',
@@ -129,77 +125,79 @@
       : '';
     return '<div class="kb-card" style="background:linear-gradient(135deg,' + c + ',' + gelap(c, .3) + ')">' +
       '<div class="kb-top"><div class="kb-info"><span class="kb-pill">Pengawas</span><div class="kb-k">Jadwal pengawasan</div><div class="kb-big">' + aktif.length + ' JADWAL</div><div class="kb-sm">' + hariIni + ' jadwal hari ini</div></div>' +
-      tokHtml + ruangHtml + '</div>' +
+      tokHtml + '</div>' +
       (aksi ? '<div class="kb-act">' + aksi + '</div>' : '') + daftar + '</div>';
   };
   const dgAksiOn = id => TKA.dgTampil(id);
 
   TKA.route('guru', 'dashboard', function (c) {
-    c.live();
-    let q = '', fabBuka = false, hidup = true;
+    let hidup = true;
     const saya = () => S.user.id;
-    const hadir = {};
+    let jadwalData = null;
+    const semuaJadwal = () => jadwalData || (S.boot && S.boot.jadwal) || [];
+    const muatJadwal = () => D.swr('jadwal', v => { jadwalData = v; draw(); }).catch(() => {});
+    // Jadwal pengawasan saya yang belum selesai (urut waktu)
     const diawasiList = () => {
       const awal = new Date(A.now()); awal.setHours(0, 0, 0, 0);
-      return ((S.boot && S.boot.jadwal) || []).filter(j => (j.pengawas || []).indexOf(saya()) > -1 && j.selesai >= awal.getTime()).sort((a, b) => a.mulai - b.mulai);
+      return semuaJadwal().filter(j => (j.pengawas || []).indexOf(saya()) > -1 && j.selesai >= awal.getTime()).sort((a, b) => a.mulai - b.mulai);
     };
-    const terapkanCari = () => {
-      const k = q.trim().toLowerCase(); let n = 0;
-      c.root.querySelectorAll('.dg-stat, .dg-tile').forEach(el => {
-        const cocok = !k || (el.dataset.l || '').indexOf(k) > -1;
-        el.style.display = cocok ? '' : 'none';
-        if (cocok) n++;
-      });
-      const kosong = c.root.querySelector('#dgKosong');
-      if (kosong) kosong.style.display = (k && n === 0) ? '' : 'none';
-    };
-    const terapkanFab = () => { const w = c.root.querySelector('#dgFabW'); if (w) w.classList.toggle('open', fabBuka); };
-    const tutupFab = () => { if (fabBuka) { fabBuka = false; terapkanFab(); } };
     const draw = () => {
       if (!hidup) return;
-      const b = S.boot || {}, st = b.stats || {}, jd = b.jadwal || [], now = A.now();
+      const jd = semuaJadwal(), now = A.now();
       const diawasi = diawasiList();
-      const stats = [
-        dgKartuStat('soal', U.rb(st.soal || 0)),
-        dgKartuStat('paket', st.paket || 0),
-        dgKartuStat('berlangsung', st.berlangsung || 0),
-        dgKartuStat('rata', st.rata || 0)
-      ].join('');
-      const menu = ['buat_jadwal', 'monitoring', 'pengawasan', 'laporan'].map(id => {
-        const href = { buat_jadwal: '#/jadwal?baru=1', monitoring: '#/monitoring', pengawasan: '#/pengawasan', laporan: '#/laporan' }[id];
-        const menuKunci = { buat_jadwal: 'menu_jadwal_guru', pengawasan: 'menu_jadwal_guru' }[id];
-        if (!TKA.dgTampil(id) || (menuKunci && TKA.menuGuruOff(menuKunci))) return '';
-        const cl = dgW(id), l = TKA.dgJudul(id);
-        return '<a class="dg-tile" href="' + href + '" data-l="' + esc(l.toLowerCase()) + '"><span class="dg-ti" style="--c:' + cl + ';color:' + cl + '">' + dgIkonHtml(TKA.dgIkon(id), 40) + '</span><span class="dg-tl">' + esc(l) + '</span></a>';
-      }).join('');
-      const kartuJadwal = diawasi.slice(0, 6).map(j => dgKartuJadwal(j, hadir, saya())).join('');
-      c.root.innerHTML = U.pageHead('Halo, ' + esc(String(S.user.nama).split(',')[0]), 'Ringkasan bank soal, jadwal, dan hasil ujian.') +
-        '<label class="dg-cari">' + U.i('search') + '<input id="dgCari" type="search" placeholder="Cari menu" value="' + esc(q) + '" aria-label="Cari menu"></label>' +
-        '<div class="dg-kosong" id="dgKosong" style="display:none">Tidak ada menu yang cocok dengan pencarian.</div>' +
-        (stats ? '<div class="dg-stats mb16">' + stats + '</div>' : '') +
-        (menu ? '<div class="dg-menu mb16">' + menu + '</div>' : '') +
-        (kartuJadwal ? '<div class="row sp mb8"><h3>Jadwal pengawasan saya</h3><a class="sm b" href="#/pengawasan">Semua →</a></div><div class="mb16" style="display:flex;flex-wrap:wrap;gap:16px">' + kartuJadwal + '</div>' : '') +
-        (TKA.menuGuruOff('menu_jadwal_guru') ? '' : '<div class="card pad0"><div class="card-h"><h3>Ujian terdekat</h3><a class="sm b" href="#/jadwal">Semua jadwal →</a></div>' +
-        (jd.length ? '<div class="tw"><table><thead><tr><th>Kode</th><th>Paket</th><th class="hm">Kelas</th><th>Waktu</th><th>Token</th><th>Status</th><th></th></tr></thead><tbody>' + jd.map(j => {
-          const live = j.mulai <= now && now <= j.selesai;
-          return '<tr><td class="mono sm">' + esc(j.kode) + '</td><td><b>' + esc(j.paket) + '</b><div class="xs muted">' + esc(j.mapel) + '</div></td><td class="sm hm">' + esc(j.kelas_nama.join(', ')) + '</td><td class="sm">' + U.tglJam(j.mulai) + '<div class="xs muted">s.d. ' + U.jam(j.selesai) + '</div></td><td><span class="mono b">' + esc(j.token) + '</span></td><td>' + (live ? U.badge('Berlangsung', 'ok') : U.badge('Terjadwal', 'info')) + '</td><td class="tr">' + (live ? '<a class="btn sm" href="#/monitoring?j=' + j.id_jadwal + '">Pantau</a>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' : U.empty('event_available', 'Belum ada jadwal mendatang', 'Buat jadwal agar siswa dapat mengerjakan simulasi.', '<a class="btn brand mt16" href="#/jadwal?baru=1">Buat jadwal</a>')) + '</div>') +
-        '<div class="dg-fabw" id="dgFabW"><div class="dg-fabm"><a href="#/jadwal?baru=1">' + U.i('event') + '<span>Buat jadwal</span></a><a href="#/jadwal?view=kalender">' + U.i('calendar_month') + '<span>Kalender</span></a></div>' +
-        '<button type="button" class="dg-fab" id="dgFab" aria-label="Menu cepat">' + U.i('add') + '</button></div>';
-      const inp = c.root.querySelector('#dgCari');
-      if (inp) inp.oninput = e => { q = e.target.value; terapkanCari(); };
-      const fab = c.root.querySelector('#dgFab');
-      if (fab) fab.onclick = e => { e.stopPropagation(); fabBuka = !fabBuka; terapkanFab(); };
-      terapkanCari();
-      terapkanFab();
+      const live = jd.filter(j => j.mulai <= now && now <= j.selesai)[0];
+      const awal = new Date(now); awal.setHours(0, 0, 0, 0);
+      const akhirHari = awal.getTime() + 86400000;
+
+      // Satu daftar jadwal: pengawasan hari ini, atau berikutnya. Jika bukan pengawas, tampilkan ujian mendatang.
+      let judul = 'Jadwal pengawasan hari ini';
+      let daftar = diawasi.filter(j => j.mulai < akhirHari);
+      if (!daftar.length) { daftar = diawasi.slice(0, 3); judul = 'Jadwal pengawasan berikutnya'; }
+      if (!diawasi.length && !TKA.menuGuruOff('menu_jadwal_guru')) {
+        daftar = jd.filter(j => j.selesai >= now).sort((a, b) => a.mulai - b.mulai).slice(0, 3);
+        judul = 'Ujian mendatang';
+      }
+      // Satu baris per jadwal (sesi). Ruang dan pengawasnya ditulis per ruang di dalam sel yang sama.
+      const namaGuru = {};
+      ((S.boot && S.boot.guru) || []).forEach(g => { namaGuru[g.id] = g.nama; });
+      const sesiRuang = j => {
+        const rs = j.ruang || [];
+        if (!rs.length) return [{ ruang: ruangUntukPengawas(j, saya()), pengawas: (j.pengawas || []).slice(0, 2) }];
+        // Hanya ruang tempat saya bertugas. Pengawas lain di ruang lain tidak ditampilkan.
+        return rs.map((r, i) => {
+          const semua = ((j.pengawas_ruang || {})[r]) || [];
+          return { ruang: (j.ruang_nama || [])[i] || r, pengawas: semua.slice(0, 2), saya: semua.indexOf(saya()) > -1 };
+        }).filter(x => x.saya);
+      };
+      const baris = j => {
+        const st = (j.mulai <= now && now <= j.selesai) ? 'live' : (j.mulai > now ? 'akan' : 'selesai');
+        const label = { live: 'Berlangsung', akan: 'Akan datang', selesai: 'Selesai' }[st];
+        const ruangPengawas = sesiRuang(j).map(sr => {
+          const nama = sr.pengawas.map(id => namaGuru[id] || 'Pengawas tidak aktif').join(', ') || '—';
+          return '<div class="dgx-rp"><b>' + esc(sr.ruang) + '</b><span>' + esc(nama) + '</span></div>';
+        }).join('');
+        return '<tr><td class="sm" style="white-space:nowrap">' + U.jam(j.mulai) + ' – ' + U.jam(j.selesai) + '</td>' +
+          '<td>' + esc(j.mapel) + '<div class="xs muted">' + esc(j.paket) + '</div></td>' +
+          '<td>' + ruangPengawas + '</td>' +
+          '<td><span class="dgx-st dgx-' + st + '">' + label + '</span></td></tr>';
+      };
+
+      const banner = live
+        ? '<a class="dgx-live" href="#/monitoring"><span class="dgx-dot"></span><div><b>Ujian sedang berlangsung</b><span>' + esc(live.paket) + ' · ' + esc(live.kode) + '</span></div>' + U.i('chevron_right') + '</a>'
+        : '<p class="dgx-idle">Tidak ada ujian berlangsung saat ini.</p>';
+
+
+      c.root.innerHTML = U.pageHead('Halo, ' + esc(String(S.user.nama).split(',')[0]), 'Ringkasan hari ini.') +
+        banner +
+        '<section class="dgx-sec"><h3>' + judul + '</h3>' +
+          (daftar.length ? '<div class="tw"><table><thead><tr><th>Jam</th><th>Mapel</th><th>Ruang dan pengawas</th><th>Status</th></tr></thead><tbody>' + daftar.slice(0, 2).map(baris).join('') + '</tbody></table></div>'
+            : '<p class="dgx-kosong">Belum ada jadwal.</p>') +
+        '</section>';
     };
-    // Daftar hadir dimuat langsung di dashboard (tanpa perlu menekan Input Daftar Hadir)
-    const muat = () => { if (!hidup) return; return dgMuatHadir(diawasiList().slice(0, 6), hadir).then(() => { if (hidup) draw(); }).catch(() => { if (hidup) draw(); }); };
     draw();
-    muat();
-    const t = setInterval(() => { if (!document.hidden) muat(); }, 30000);
-    document.addEventListener('click', tutupFab);
-    return () => { hidup = false; clearInterval(t); document.removeEventListener('click', tutupFab); };
+    muatJadwal();
+    const t = setInterval(() => { if (!document.hidden) muatJadwal(); }, 30000);
+    return () => { hidup = false; clearInterval(t); };
   });
 
   // ============================================================ BANK SOAL
@@ -227,7 +225,7 @@
     };
     c.root.innerHTML = U.pageHead('Bank soal', 'Kelola soal pilihan ganda per mata pelajaran.', '<button class="btn sec" data-a="g_simp">' + I('upload_file') + 'Import</button><a class="btn" href="#/soal/baru">' + I('add') + 'Tambah soal</a>') + tabs('soal') +
       '<div class="card pad0"><div class="filters"><div class="grow"><input class="input" placeholder="Cari pertanyaan atau topik…" data-i="g_sf" data-k="q" data-ev="input" value="' + esc(SF.q) + '"></div>' +
-      '<select class="select" data-i="g_sf" data-k="mapel">' + U.opt(mapelBolehOpt(), SF.mapel, 'Semua mapel') + '</select><select class="select" data-i="g_sf" data-k="jenis">' + U.opt([['', 'Semua jenis soal'], ['umum', 'Soal umum'], ['khusus', 'Kelas khusus']], SF.jenis || '') + '</select>' + (SF.jenis === 'khusus' ? '<select class="select" data-i="g_sf" data-k="kkelas">' + U.opt([['', 'Semua kelas khusus']].concat(M().kelas.map(k => [k.id_kelas, k.nama_kelas])), SF.kkelas || '') + '</select>' : '') + '<select class="select" data-i="g_sf" data-k="kes">' + U.opt([['Mudah', 'Mudah'], ['Sedang', 'Sedang'], ['Sukar', 'Sukar']], SF.kes, 'Semua tingkat') + '</select><select class="select" data-i="g_sf" data-k="status">' + U.opt([['Aktif', 'Aktif'], ['Draft', 'Draft']], SF.status, 'Semua status') + '</select></div>' +
+      '<select class="select" data-i="g_sf" data-k="mapel">' + U.opt(mapelBolehOpt(), SF.mapel, 'Semua mapel') + '</select><select class="select" data-i="g_sf" data-k="jenis">' + U.opt([['', 'Semua jenis soal'], ['umum', 'Soal umum'], ['khusus', 'Kelas khusus']], SF.jenis || '') + '</select>' + (SF.jenis === 'khusus' ? '<select class="select" data-i="g_sf" data-k="kkelas">' + U.opt([['', 'Semua kelas khusus']].concat(kelasSoalOpsi(SF.kkelas).map(k => [k.id_kelas, k.nama_kelas])), SF.kkelas || '') + '</select>' : '') + '<select class="select" data-i="g_sf" data-k="kes">' + U.opt([['Mudah', 'Mudah'], ['Sedang', 'Sedang'], ['Sukar', 'Sukar']], SF.kes, 'Semua tingkat') + '</select><select class="select" data-i="g_sf" data-k="status">' + U.opt([['Aktif', 'Aktif'], ['Draft', 'Draft']], SF.status, 'Semua status') + '</select></div>' +
       '<div id="sbulk" class="row sp sm hide" style="padding:10px 16px;background:var(--soft)"><span><b>0</b> soal dipilih</span><button class="btn dsec sm" data-a="g_sbulkdel">' + I('delete', 'sm') + 'Hapus terpilih</button></div><div id="sbody">' + U.skel(5, 48) + '</div></div>';
     TKA._sd = () => { draw(); };
     TKA._sl = () => list;
@@ -258,7 +256,23 @@ act.g_ke_paket_baru = () => {
   act.g_sbulkdel = () => delSoal(Array.from(SF.sel));
 
   // ---- form soal ----
-  const BLANK = { id_mapel: '', topik: '', kesulitan: 'Sedang', status: 'Draft', poin: 1, pertanyaan: '', gambar: '', opsi_a: '', opsi_b: '', opsi_c: '', opsi_d: '', opsi_e: '', kunci: 'A', pembahasan: '' };
+  // Filter kelas di Monitoring: guru hanya melihat kelas ajarnya yang termasuk dalam jadwal itu; admin melihat semua
+  const kelasMonOpsi = j => {
+    const nama = j.kelas_nama || [], ids = j.kelas || [];
+    if (S.user.peran === 'admin') return nama;
+    const ka = String((S.boot && S.boot.profil && S.boot.profil.kelas_ajar) || '').split(',').filter(Boolean);
+    return nama.filter((x, i) => ids[i] !== undefined && ka.indexOf(String(ids[i])) > -1);
+  };
+  // Kelas khusus untuk soal: guru hanya melihat kelas yang diampunya; admin melihat semua kelas
+  const kelasSoalOpsi = kelasKhusus => {
+    const semua = M().kelas;
+    if (S.user.peran === 'admin') return semua;
+    const ids = String((S.boot && S.boot.profil && S.boot.profil.kelas_ajar) || '').split(',').filter(Boolean);
+    const daftar = semua.filter(k => ids.indexOf(k.id_kelas) > -1);
+    if (kelasKhusus && !daftar.some(k => k.id_kelas === kelasKhusus)) { const k = semua.filter(x => x.id_kelas === kelasKhusus)[0]; if (k) daftar.push(k); }
+    return daftar;
+  };
+  const BLANK = { id_mapel: '', topik: '', kesulitan: 'Sedang', tingkat: '', status: 'Draft', poin: 1, pertanyaan: '', gambar: '', opsi_a: '', opsi_b: '', opsi_c: '', opsi_d: '', opsi_e: '', kunci: 'A', pembahasan: '' };
   TKA.route(ST, 'soal/baru', c => soalForm(c, null));
   TKA.route(ST, 'soal/:id', c => soalForm(c, c.params.id));
   async function soalForm(c, id) {
@@ -274,14 +288,14 @@ act.g_ke_paket_baru = () => {
     const opts = ['a', 'b', 'c', 'd', 'e'].map(k => '<div class="row g8" style="align-items:flex-start"><label class="row g8" style="margin-top:8px;cursor:pointer" title="Jadikan kunci jawaban"><input type="radio" name="kunci" value="' + k.toUpperCase() + '" class="chk" data-i="g_fk"' + (f.kunci === k.toUpperCase() ? ' checked' : '') + '><b style="width:18px">' + k.toUpperCase() + '</b></label><textarea class="textarea grow" rows="1" style="min-height:40px" data-i="g_ff" data-ev="input" data-k="opsi_' + k + '" placeholder="Pilihan ' + k.toUpperCase() + (k === 'e' ? ' (opsional)' : '') + '">' + esc(f['opsi_' + k]) + '</textarea></div>').join('');
     c.root.innerHTML = '<div class="row mb16"><a class="btn ghost sm" href="#/soal">' + I('arrow_back', 'sm') + 'Bank soal</a></div>' + U.pageHead(id ? 'Ubah soal' : 'Tambah soal', 'Pilih kunci jawaban dengan tombol radio di samping pilihan.') +
       '<div class="grid" style="grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start" id="sfg"><div class="col g16">' +
-      '<div class="card col g16"><h4>Isi soal</h4><div class="grid gs4 keep2"><div class="field"><label>Mata pelajaran</label><select class="select" data-i="g_ff" data-k="id_mapel">' + U.opt(mapelBolehOpt(), f.id_mapel) + '</select></div><div class="field"><label>Topik</label><input class="input" list="tpk" data-i="g_ff" data-ev="input" data-k="topik" value="' + esc(f.topik) + '" placeholder="mis. Aljabar"><datalist id="tpk">' + topiks.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist></div><div class="field"><label>Kelas khusus (opsional)</label><select class="select" data-i="g_ff" data-k="kelas_khusus">' + U.opt([['', 'Umum (semua kelas)']].concat(M().kelas.map(k => [k.id_kelas, k.nama_kelas])), f.kelas_khusus || '') + '</select></div><div class="field"><label>Tingkat kesulitan</label><select class="select" data-i="g_ff" data-k="kesulitan">' + U.opt([['Mudah', 'Mudah'], ['Sedang', 'Sedang'], ['Sukar', 'Sukar']], f.kesulitan) + '</select></div><div class="field"><label>Poin</label><input type="number" class="input" min="1" max="100" step="1" data-i="g_ff" data-ev="input" data-k="poin" value="' + Math.round(Number(f.poin) || 1) + '"><span class="hint">Bilangan bulat 1–100.</span></div></div>' +
+      '<div class="card col g16"><h4>Isi soal</h4><div class="grid gs4 keep2"><div class="field"><label>Mata pelajaran</label><select class="select" data-i="g_ff" data-k="id_mapel">' + U.opt(mapelBolehOpt(), f.id_mapel) + '</select></div><div class="field"><label>Topik</label><input class="input" list="tpk" data-i="g_ff" data-ev="input" data-k="topik" value="' + esc(f.topik) + '" placeholder="mis. Aljabar"><datalist id="tpk">' + topiks.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist></div><div class="field"><label>Kelas khusus (opsional)</label><select class="select" data-i="g_ff" data-k="kelas_khusus">' + U.opt([['', 'Umum (semua kelas)']].concat(kelasSoalOpsi(f.kelas_khusus).map(k => [k.id_kelas, k.nama_kelas])), f.kelas_khusus || '') + '</select></div><div class="field"><label>Tingkat kesulitan</label><select class="select" data-i="g_ff" data-k="kesulitan">' + U.opt([['Mudah', 'Mudah'], ['Sedang', 'Sedang'], ['Sukar', 'Sukar']], f.kesulitan) + '</select></div><div class="field"><label>Tingkat kelas</label><select class="select" data-i="g_ff" data-k="tingkat">' + U.opt([['', 'Semua tingkat'], ['X', 'Kelas X'], ['XI', 'Kelas XI'], ['XII', 'Kelas XII']], f.tingkat || '') + '</select></div><div class="field"><label>Poin</label><input type="number" class="input" min="1" max="100" step="1" data-i="g_ff" data-ev="input" data-k="poin" value="' + Math.round(Number(f.poin) || 1) + '"><span class="hint">Bilangan bulat 1–100.</span></div></div>' +
       '<div class="field"><label>Pertanyaan</label><textarea class="textarea" rows="5" data-i="g_ff" data-ev="input" data-k="pertanyaan" placeholder="Tulis pertanyaan…">' + esc(f.pertanyaan) + '</textarea><span class="hint">Awali baris dengan <code>$$ </code> untuk blok rumus, mis. <code>$$ f(x) = 2x³ − 5x + 1</code>. Gunakan **teks** untuk tebal. Simbol seperti √ ² ³ π ≤ dapat diketik langsung.</span></div>' +
       '<div class="field"><label>Gambar soal (opsional)</label><div id="gwrap">' + gambarBlok(f) + '</div></div></div>' +
       '<div class="card col g8"><h4>Pilihan jawaban</h4>' + opts + '</div><div class="card col g8"><h4>Pembahasan</h4><textarea class="textarea" rows="4" data-i="g_ff" data-ev="input" data-k="pembahasan" placeholder="Langkah penyelesaian…">' + esc(f.pembahasan) + '</textarea></div>' +
       '<div class="ss-bar"><a class="btn ghost" href="#/soal">Batal</a><div class="row g8"><button class="btn sec" data-a="g_ssave" data-st="Draft">' + I('save') + 'Simpan draf</button>' + lanjutBtn + '</div></div></div>' +
       '<div class="card" style="position:sticky;top:76px"><div class="up mb8">Pratinjau tampilan siswa</div><div id="spv"></div></div></div>';
     if (window.innerWidth < 960) $('#sfg').style.gridTemplateColumns = '1fr';
-    const pv = () => { $('#spv').innerHTML = '<div class="q-meta">' + U.badge(f.topik || 'Topik', 'neu') + U.kes(f.kesulitan) + U.badge(String(f.poin || 1) + ' poin', 'info') + '</div><div class="q-txt" style="--qs:15px;line-height:24px">' + (U.teks(f.pertanyaan) || '<span class="muted">Pertanyaan…</span>') + '</div>' + (U.safeImg(f.gambar) ? '<img class="q-img" src="' + esc(U.safeImg(f.gambar)) + '" alt="">' : '') +
+    const pv = () => { $('#spv').innerHTML = '<div class="q-meta">' + U.badge(f.topik || 'Topik', 'neu') + U.kes(f.kesulitan) + (f.tingkat ? U.badge('Kelas ' + f.tingkat, 'neu') : '') + U.badge(String(f.poin || 1) + ' poin', 'info') + '</div><div class="q-txt" style="--qs:15px;line-height:24px">' + (U.teks(f.pertanyaan) || '<span class="muted">Pertanyaan…</span>') + '</div>' + (U.safeImg(f.gambar) ? '<img class="q-img" src="' + esc(U.safeImg(f.gambar)) + '" alt="">' : '') +
       ['a', 'b', 'c', 'd', 'e'].filter(k => String(f['opsi_' + k]).trim()).map((k, i) => '<div class="opt rv ' + (f.kunci === k.toUpperCase() ? 'right' : '') + '" style="--qs:14px;min-height:40px;padding:8px 12px"><span class="k">' + k.toUpperCase() + '</span><span class="grow">' + U.teks(f['opsi_' + k]) + '</span></div>').join('') + '<p class="xs muted mt8">Hijau = kunci jawaban (tidak tampil ke siswa).</p>'; };
     TKA._sf = { f: f, id: id, pv: pv }; pv(); bindGambar();
     return () => { TKA._sf = null; };
@@ -545,7 +559,7 @@ act.g_ke_paket_baru = () => {
     c.root.innerHTML = '<div class="row mb16"><a class="btn ghost sm" href="#/paket-ujian">' + I('arrow_back', 'sm') + 'Paket ujian</a></div>' + U.pageHead(id ? 'Ubah paket' : 'Buat paket', 'Pilih soal aktif dan atur urutannya.') +
       '<div class="card col g16 mb16"><div class="grid g3"><div class="field" style="grid-column:span 2"><label>Nama paket</label><input class="input" id="pnm" value="' + esc(P.nama) + '" placeholder="mis. Simulasi TKA Matematika 01"></div><div class="field"><label>Mata pelajaran</label>' + paketMapelSelect(P.id_mapel) + '</div></div>' +
       '<div class="grid gs4"><div class="field"><label>Jenis</label><select class="select" id="pjn">' + U.opt([['Latihan', 'Latihan mandiri'], ['Resmi', 'Ujian resmi (dijadwalkan)']], P.jenis) + '</select></div><div class="field"><label>Durasi (menit)</label><input class="input" type="number" id="pdr" min="5" max="300" value="' + P.durasi + '"></div><div class="field"><label>KKM (0–100)</label><input class="input" type="number" id="pkk" min="0" max="100" value="' + P.kkm + '"></div><div class="field"><label>Status</label><select class="select" id="pst">' + U.opt([['Draft', 'Draft'], ['Terpublikasi', 'Terpublikasi']], P.status) + '</select></div></div>' +
-      '<div class="field"><label>Peruntukan paket</label><select class="select" id="pkel"' + (isAdmin() ? ' disabled' : '') + '>' + U.opt(isAdmin() ? [['', 'Semua (umum & kelas khusus)']].concat(P.kelas_khusus ? [[P.kelas_khusus, (M().kelas.find(k => k.id_kelas === P.kelas_khusus) || {}).nama_kelas || P.kelas_khusus]] : []) : [['', 'Umum (semua kelas)']].concat(M().kelas.map(k => [k.id_kelas, k.nama_kelas])), P.kelas_khusus || '') + '</select><span class="hint">Paket Semua memuat soal umum dan kelas khusus; jenis soal dipilih saat menjadwalkan.</span></div><div class="field"><label>Deskripsi singkat (opsional)</label><input class="input" id="pds" value="' + esc(P.deskripsi) + '" maxlength="300"></div><div class="row g24 wrap sm"><label class="row g8"><span class="sw"><input type="checkbox" id="pas"' + (P.acak_soal ? ' checked' : '') + '><i></i></span>Acak urutan soal</label><label class="row g8"><span class="sw"><input type="checkbox" id="pao"' + (P.acak_opsi ? ' checked' : '') + '><i></i></span>Acak urutan pilihan</label></div></div>' +
+      '<div class="field"><label>Peruntukan paket</label><select class="select" id="pkel" disabled>' + U.opt(isAdmin() ? [['', 'Semua (umum & kelas khusus)']].concat(P.kelas_khusus ? [[P.kelas_khusus, (M().kelas.find(k => k.id_kelas === P.kelas_khusus) || {}).nama_kelas || P.kelas_khusus]] : []) : [['', 'Umum (semua kelas)']].concat(P.kelas_khusus ? [[P.kelas_khusus, (M().kelas.find(k => k.id_kelas === P.kelas_khusus) || {}).nama_kelas || P.kelas_khusus]] : []), P.kelas_khusus || '') + '</select><span class="hint">Paket Semua memuat soal umum dan kelas khusus; jenis soal dipilih saat menjadwalkan.</span></div><div class="field"><label>Deskripsi singkat (opsional)</label><input class="input" id="pds" value="' + esc(P.deskripsi) + '" maxlength="300"></div><div class="row g24 wrap sm"><label class="row g8"><span class="sw"><input type="checkbox" id="pas"' + (P.acak_soal ? ' checked' : '') + '><i></i></span>Acak urutan soal</label><label class="row g8"><span class="sw"><input type="checkbox" id="pao"' + (P.acak_opsi ? ' checked' : '') + '><i></i></span>Acak urutan pilihan</label></div></div>' +
       pengHtml(P.pengaturan) + '<div class="grid g2" style="align-items:start" id="pbg"><div class="card pad0"><div class="card-h"><h4>Pilih soal</h4><span class="sm muted" id="pcnt"></span></div><div class="filters"><div class="grow"><input class="input" placeholder="Cari…" data-i="g_pf" data-k="q" data-ev="input"></div><select class="select" data-i="g_pf" data-k="mapel">' + U.opt(mapelOpt(), '', 'Semua mapel') + '</select><select class="select" data-i="g_pf" data-k="kes">' + U.opt([['Mudah', 'Mudah'], ['Sedang', 'Sedang'], ['Sukar', 'Sukar']], '', 'Semua tingkat') + '</select></div><div class="sel-list" id="ppick" style="border:0;border-radius:0"></div></div>' +
       '<div class="card pad0"><div class="card-h"><h4>Soal terpilih</h4><span class="badge info" id="psel"></span><span class="sm muted" id="ptot"></span></div><div style="padding:12px;max-height:520px;overflow-y:auto"><ol class="ord" id="pord"></ol></div></div></div>' +
       '<div class="row sp wrap mt16"><a class="btn ghost" href="#/paket-ujian">Batal</a><button class="btn" data-a="g_psave">' + I('save') + 'Simpan paket</button></div>';
@@ -627,6 +641,72 @@ act.g_ke_paket_baru = () => {
   // Daftar jadwal di halaman Pengawasan hanya tampil setelah tombol Input Daftar Hadir (kartu biru) ditekan
   let pwTerbuka = false;
   act.pw_buka = () => { pwTerbuka = !pwTerbuka; if (TKA._pwRedraw) TKA._pwRedraw(); };
+  // ---- Remedial: siswa di bawah KKM dan penjadwalan ulang ----
+  const remedialPage = function (c) {
+    let rows = null, diag = null, paket = [], pilih = new Set(), fKelas = '', fMapel = '', hidup = true;
+    const z = d => { const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+    let mulaiVal = z(new Date(Date.now() + 3600000)), pakVal = '';
+    const buat = async () => {
+      const mulai = new Date(mulaiVal).getTime();
+      const sel = c.root.querySelector('#rmPaket'); const opt = sel && sel.options[sel.selectedIndex];
+      if (!mulai || !opt) return U.toast('Lengkapi paket dan waktu mulai.', 'warn');
+      const durasi = Number(opt.dataset.durasi) || 60;
+      try {
+        await A.call('remedial.buat', { siswa: Array.from(pilih), id_paket: sel.value, mulai: mulai, selesai: mulai + durasi * 60000, token: '' });
+        U.toast('Jadwal remedial dibuat.', 'ok');
+        pilih = new Set();
+        D.invalidate && D.invalidate('jadwal');
+        await muat();
+      } catch (e) { U.err(e); }
+    };
+    const draw = () => {
+      if (!hidup) return;
+      if (TKA.menuGuruOff('menu_remedial')) { c.root.innerHTML = U.pageHead('Remedial', '') + '<div class="card">' + U.empty('block', 'Remedial dinonaktifkan', 'Admin sedang menonaktifkan fitur remedial.', '') + '</div>'; return; }
+      const head = U.pageHead('Remedial', 'Siswa dengan nilai di bawah KKM. Pilih siswa, lalu buat jadwal ulang ujian.');
+      if (rows === null) { c.root.innerHTML = head + '<div class="card">' + U.empty('hourglass_empty', 'Memuat data…', '') + '</div>'; return; }
+      const prof = (S.boot && S.boot.profil) || {};
+      const isAdm = S.user && S.user.peran === 'admin';
+      const kaSaya = String(prof.kelas_ajar || '').split(',').filter(Boolean);
+      const msSaya = String(prof.mapel || '').split(',').filter(Boolean);
+      // Guru: hanya kelas ajar dan mapel yang diajarkan. Admin: semua
+      const kelasOpsi = M().kelas.filter(k => isAdm || kaSaya.indexOf(k.id_kelas) > -1);
+      const mapelOpsi = M().mapel.filter(m => isAdm || msSaya.indexOf(m.id_mapel) > -1);
+      const tampil = rows.filter(r => (!fKelas || r.id_kelas === fKelas) && (!fMapel || r.id_mapel === fMapel));
+      const filter = '<div class="row g12 wrap" style="margin-bottom:12px"><select id="rmKelas" class="select"><option value="">Semua kelas</option>' +
+        kelasOpsi.map(k => '<option value="' + esc(k.id_kelas) + '"' + (k.id_kelas === fKelas ? ' selected' : '') + '>' + esc(k.nama_kelas) + '</option>').join('') + '</select>' +
+        '<select id="rmMapel" class="select"><option value="">Semua mapel</option>' +
+        mapelOpsi.map(m => '<option value="' + esc(m.id_mapel) + '"' + (m.id_mapel === fMapel ? ' selected' : '') + '>' + esc(m.nama_mapel) + '</option>').join('') + '</select></div>';
+      const baris = tampil.map(r => '<tr><td><input type="checkbox" data-rm="' + esc(r.id_siswa) + '"' + (r.sudah ? ' disabled' : '') + (pilih.has(r.id_siswa) ? ' checked' : '') + '></td><td><b>' + esc(r.nama) + '</b><div class="xs muted mono">' + esc(r.nisn) + '</div></td><td>' + esc(r.kelas) + '</td><td>' + esc(mapelNm(r.id_mapel)) + '<div class="xs muted">' + esc(r.paket) + '</div></td><td><b>' + r.skor + '</b> <span class="xs muted">/ KKM ' + r.kkm + '</span></td><td>' + (r.sudah ? U.badge('Sudah dijadwalkan', 'info') : U.badge('Perlu remedial', 'bad')) + '</td></tr>').join('');
+      const tabel = tampil.length
+        ? '<div class="tw"><table><thead><tr><th></th><th>Siswa</th><th>Kelas</th><th>Mapel / Paket</th><th>Nilai</th><th>Status</th></tr></thead><tbody>' + baris + '</tbody></table></div>'
+        : U.empty('task_alt', 'Tidak ada siswa di bawah KKM', S.user.peran === 'admin' ? 'Belum ada nilai di bawah KKM untuk paket yang sudah dikerjakan.' : 'Daftar hanya memuat siswa dari kelas dan mapel yang Anda ajar. Hubungi admin untuk mengatur kelas ajar dan mapel Anda.', '') + (diag ? '<div class="xs muted" style="text-align:center;padding:0 16px 16px">Penelusuran: ' + diag.total + ' siswa di bawah KKM · ' + diag.lolosMapel + ' sesuai mapel · ' + diag.lolosKelas + ' sesuai kelas ajar. Kelas ajar terbaca: ' + (diag.kelasAjar.join(', ') || 'kosong') + ' · Mapel terbaca: ' + (diag.mapel.join(', ') || 'kosong') + '.</div>' : '');
+      const pilihan = paket.map(p => '<option value="' + esc(p.id_paket) + '" data-durasi="' + Number(p.durasi || 60) + '"' + (p.id_paket === pakVal ? ' selected' : '') + '>' + esc(p.nama) + ' · ' + esc(mapelNm(p.id_mapel)) + '</option>').join('');
+      const form = '<div class="card mt16"><h3>Jadwal remedial</h3><span class="sm muted">Dipilih: <b>' + pilih.size + '</b> siswa</span>' +
+        '<div class="row g12 wrap mt16"><div class="field" style="flex:1 1 220px"><label>Paket remedial</label><select id="rmPaket" class="select">' + pilihan + '</select></div>' +
+        '<div class="field" style="flex:1 1 220px"><label>Waktu mulai</label><input id="rmMulai" type="datetime-local" class="input" value="' + mulaiVal + '"></div></div>' +
+        '<button class="btn brand mt16" id="rmBuat"' + (pilih.size ? '' : ' disabled') + '>' + I('event') + 'Buat jadwal remedial</button></div>';
+      c.root.innerHTML = head + '<div class="card">' + filter + tabel + '</div>' + form;
+      c.root.querySelector('#rmKelas').onchange = e => { fKelas = e.target.value; draw(); };
+      c.root.querySelector('#rmMapel').onchange = e => { fMapel = e.target.value; draw(); };
+      c.root.querySelectorAll('[data-rm]').forEach(cb => { cb.onchange = () => { if (cb.checked) pilih.add(cb.dataset.rm); else pilih.delete(cb.dataset.rm); draw(); }; });
+      c.root.querySelector('#rmMulai').oninput = e => { mulaiVal = e.target.value; };
+      c.root.querySelector('#rmPaket').onchange = e => { pakVal = e.target.value; };
+      const btn = c.root.querySelector('#rmBuat'); if (btn) btn.onclick = buat;
+    };
+    const muat = () => TKA.menuGuruOff('menu_remedial') ? (draw(), Promise.resolve()) : A.call('remedial.list', {}, { read: true }).then(j => {
+      rows = j.rows || []; diag = j.diag || null;
+      pilih = new Set(Array.from(pilih).filter(id => rows.some(r => r.id_siswa === id && !r.sudah)));
+      draw();
+    }).catch(U.err);
+    draw();
+    muat();
+    D.swr('paket', v => { paket = (v || []).filter(p => p.status === 'Terpublikasi'); draw(); }).catch(() => {});
+    const t = setInterval(() => { if (!document.hidden) muat(); }, 60000);
+    return () => { hidup = false; clearInterval(t); };
+  };
+  TKA.route('guru', 'remedial', remedialPage);
+  TKA.route('admin', 'remedial', remedialPage);
+
   TKA.route('guru', 'pengawasan', function (c) {
     c.live();
     pwTerbuka = false;
@@ -638,7 +718,8 @@ act.g_ke_paket_baru = () => {
       if (!hidup) return;
       const head = U.pageHead('Pengawasan', 'Ruang, waktu, mata pelajaran, dan daftar hadir ujian yang Anda awasi.');
       if (list === null) { c.root.innerHTML = head + '<div class="card">' + U.empty('hourglass_empty', 'Memuat jadwal…', '') + '</div>'; return; }
-      c.root.innerHTML = head + '<div style="margin-top:-18px">' + dgKartuBiru(milik(), tok, pwTerbuka, hadir, saya()) + '</div>';
+      const kartu = dgKartuBiru(milik(), tok, pwTerbuka, hadir, saya());
+      c.root.innerHTML = head + (kartu ? '<div style="margin-top:-18px">' + kartu + '</div>' : U.empty('how_to_reg', 'Halaman ini tidak tersedia', 'Jadwal pengawasan Anda ada di Dashboard.'));
     };
     const muatToken = rows => {
       const awal = new Date(A.now()); awal.setHours(0, 0, 0, 0);
@@ -789,8 +870,28 @@ act.g_ke_paket_baru = () => {
     };
     { const pgF0 = h.el.querySelector('#jpgw'); if (pgF0) pgF0.closest('.field').classList.toggle('hide', jRuangAwal); }
     if (isAdmin()) { pgIsi(); if (!(D.peek('users') || []).length) D.fetch('users').then(() => { pgIsi(); prRender(); }); }
+    h.prRender = prRender;
+    const wUsul = h.$('#jprw');
+    if (wUsul && !h.el.querySelector('#jusulrow')) wUsul.insertAdjacentHTML('beforebegin', '<div class="row sp wrap" id="jusulrow" style="margin-top:12px"><span class="xs muted">Maks. 2 pengawas per ruang.</span><button type="button" class="btn sec sm" data-a="g_jusul">' + I('auto_awesome', 'sm') + 'Isi pengawas otomatis</button></div>');
     prRender();
   }
+  act.g_jusul = async el => {
+    const h = TKA._jh; if (!h || !h.prState) return;
+    const ruang = U.$$('#jrg input:checked', h.el).map(i => i.value);
+    if (!ruang.length) return U.toast('Centang ruang terlebih dahulu.', 'warn');
+    el.disabled = true;
+    try {
+      const j = await A.call('jadwal.usul_pengawas', { ruang: ruang, mulai: U.fromInput($('#jmu').value), selesai: U.fromInput($('#jse').value), id_jadwal: h.jid || '' });
+      ruang.forEach(r => { h.prState[r] = ((j.pengawas_ruang || {})[r] || []).slice(); });
+      if (h.prRender) h.prRender();
+      const kurang = Object.keys(j.kurang || {});
+      const bentrok = j.bentrok || [];
+      const info = bentrok.length ? ' Dilewati karena bertugas di jadwal lain yang bersamaan atau kurang dari jeda 15 menit: ' + bentrok.map(b => b.nama + (b.kode ? ' (' + b.kode + ')' : '')).join(', ') + '.' : '';
+      if (kurang.length) U.toast('Ada ruang yang kurang pengawas.' + info + ' Lengkapi secara manual sebelum menyimpan.', 'warn', 10000);
+      else U.toast('Pengawas diusulkan. Periksa lalu simpan.', 'ok', 4000);
+    } catch (e) { U.err(e); }
+    finally { el.disabled = false; }
+  };
   act.g_jsave = async el => {
     const h = TKA._jh; if (!h) return;
     const body = { id_paket: $('#jpk').value, jenis_soal: U.$$('input[data-jenis]:checked', h.el).map(i => i.dataset.jenis), mode: (TKA._jh && TKA._jh.el.querySelector('input[name=jmode]:checked') || { value: 'kelas' }).value, kelas: U.$$('#jkl input:checked').map(i => i.value), ruang: U.$$('#jrg input:checked').map(i => i.value), mulai: U.fromInput($('#jmu').value), selesai: U.fromInput($('#jse').value) };
@@ -824,7 +925,7 @@ act.g_ke_paket_baru = () => {
       c.root.innerHTML = U.pageHead('Monitoring ujian live', j ? j.paket + ' · ' + j.kelas_nama.join(', ') : '', j ? (isAdmin() ? U.badge('Akses admin', 'info') : '') + '<span class="badge ok"><span class="dot pulse"></span> Diperbarui ' + data.poll + ' dtk</span><button class="btn sec" data-a="g_khadir" data-id="' + j.id_jadwal + '">' + I('how_to_reg') + 'Kehadiran</button><button class="btn sec" data-a="g_mexp">' + I('download') + 'Unduh rekap</button>' : '') +
         (data.daftar.length ? '<div class="chips mb16">' + data.daftar.map(d => '<button class="chip' + (j && d.id_jadwal === j.id_jadwal ? ' on' : '') + '" data-a="g_msel" data-id="' + d.id_jadwal + '">' + esc(d.kode) + ' · ' + esc(d.paket) + '</button>').join('') + '</div>' : '') +
         (j ? '<div class="card flat soft row sp wrap mb16"><div class="row g16 wrap"><div><div class="up">Token sesi</div><div class="mono bb" style="font-size:22px;letter-spacing:.15em">' + esc(j.token) + '</div></div><div><div class="up">Waktu</div><div class="sm b">' + U.tglJam(j.mulai) + ' – ' + U.jam(j.selesai) + '</div></div></div><button class="btn sec sm" data-a="copy" data-v="' + esc(j.token) + '">' + I('content_copy', 'sm') + 'Salin token</button></div>' +
-          '<div class="grid gs4 keep2 mb16 statrow" id="mtiles"></div><div class="card mb16"><h4 class="mb8">Penyelesaian per kelas</h4><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 32px" id="mkls"></div></div><div class="card pad0"><div class="filters"><div class="grow"><input class="input" placeholder="Cari nama atau NISN…" data-i="g_mf" data-k="q" data-ev="input" value="' + esc(MF.q) + '"></div><select class="select" data-i="g_mf" data-k="st">' + U.opt(['Mengerjakan', 'Tidak aktif', 'Terkunci', 'Selesai', 'Belum mulai'].map(x => [x, x]), MF.st, 'Semua status') + '</select><select class="select" data-i="g_mf" data-k="kelas">' + U.opt(j.kelas_nama.map(x => [x, x]), MF.kelas, 'Semua kelas') + '</select></div><div class="tw"><table><thead><tr><th>Siswa</th><th class="hm">Kelas</th><th>Status</th><th>Progres</th><th class="hm">Sisa waktu</th><th class="hm">Aktif</th><th></th></tr></thead><tbody id="mrows"></tbody></table></div></div>' +
+          '<div class="grid gs4 keep2 mb16 statrow" id="mtiles"></div><div class="card mb16"><h4 class="mb8">Penyelesaian per kelas</h4><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 32px" id="mkls"></div></div><div class="card pad0"><div class="filters"><div class="grow"><input class="input" placeholder="Cari nama atau NISN…" data-i="g_mf" data-k="q" data-ev="input" value="' + esc(MF.q) + '"></div><select class="select" data-i="g_mf" data-k="st">' + U.opt(['Mengerjakan', 'Tidak aktif', 'Terkunci', 'Selesai', 'Belum mulai'].map(x => [x, x]), MF.st, 'Semua status') + '</select><select class="select" data-i="g_mf" data-k="kelas">' + U.opt(kelasMonOpsi(j).map(x => [x, x]), MF.kelas, 'Semua kelas') + '</select></div><div class="tw"><table><thead><tr><th>Siswa</th><th class="hm">Kelas</th><th>Status</th><th>Progres</th><th class="hm">Sisa waktu</th><th class="hm">Aktif</th><th></th></tr></thead><tbody id="mrows"></tbody></table></div></div>' +
           '' : '<div class="card">' + U.empty('event_busy', 'Tidak ada ujian aktif', 'Jadwal yang sedang berlangsung atau baru selesai akan muncul di sini.') + '</div>');
     }
     async function poll(first) {

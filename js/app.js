@@ -10,15 +10,11 @@
     bawaan: '#1e3a5f',
     hadir: [{ key: 'hero_a', label: 'Header biru: warna awal', def: '#1d4ed8' }, { key: 'hero_b', label: 'Header: warna akhir', def: '#60a5fa' }, { key: 'tombol_a', label: 'Tombol Simpan dan tautan: warna awal', def: '#1d4ed8' }, { key: 'tombol_b', label: 'Tombol Simpan: warna akhir', def: '#3b82f6' }, { key: 'hadir', label: 'Ikon Hadir', def: '#16a34a' }, { key: 'sakit', label: 'Ikon Sakit', def: '#2563eb' }, { key: 'terlambat', label: 'Ikon Terlambat', def: '#f59e0b' }, { key: 'tidak', label: 'Ikon Tidak hadir', def: '#dc2626' }, { key: 'belum', label: 'Ikon Belum diisi', def: '#64748b' }],
     dg: [
-      { id: 'soal', label: 'Total soal', ikon: 'quiz', tip: 'Kartu statistik dashboard', tipe: 'stat', def: '#7c3aed' },
-      { id: 'paket', label: 'Paket terpublikasi', ikon: 'inventory_2', tip: 'Kartu statistik dashboard', tipe: 'stat', def: '#2563eb' },
       { id: 'berlangsung', label: 'Ujian berlangsung', ikon: 'monitor_heart', tip: 'Kartu statistik dashboard', tipe: 'stat', def: '#059669' },
-      { id: 'rata', label: 'Rata-rata skor', ikon: 'trending_up', tip: 'Kartu statistik dashboard', tipe: 'stat', def: '#e11d48' },
       { id: 'buat_jadwal', label: 'Buat jadwal', ikon: 'event', tip: 'Menu ikon dashboard', tipe: 'ikon', def: '#d97706' },
       { id: 'monitoring', label: 'Monitoring', ikon: 'monitor_heart', tip: 'Menu ikon dashboard', tipe: 'ikon', def: '#e11d48' },
       { id: 'pengawasan', label: 'Pengawasan', ikon: 'how_to_reg', tip: 'Menu ikon dashboard (membuka halaman Pengawasan)', tipe: 'ikon', def: '#64748b' },
       { id: 'laporan', label: 'Laporan', ikon: 'description', tip: 'Menu ikon dashboard', tipe: 'ikon', def: '#059669' },
-      { id: 'kartu', label: 'Kartu pengawasan', tip: 'Kartu biru di halaman Pengawasan. Warna = latar kartu.', tipe: 'latar', def: '#3730a3' }
     ]
   };
   TKA.dgJudul = id => { const it = TKA.TEMA.dg.filter(x => x.id === id)[0]; return String(S.setting['dgj_' + id] || '').trim() || (it ? it.label : id); };
@@ -28,7 +24,8 @@
   const HEX = /^#[0-9a-f]{6}$/i;
   TKA.warnaValid = v => (HEX.test(v || '') ? v : '');
   TKA.warnaDg = id => { const it = TKA.TEMA.dg.filter(x => x.id === id)[0]; return TKA.warnaValid(S.setting['dgw_' + id]) || (it ? it.def : '#1e3a5f'); };
-  TKA.dgTampil = id => String(S.setting['dgv_' + id]) !== '0';
+  // Kartu pengawasan (Input Daftar Hadir dan token) tidak ditampilkan lagi
+  TKA.dgTampil = id => id === 'kartu' ? false : String(S.setting['dgv_' + id]) !== '0';
   TKA.judulApp = () => S.setting.judul_aplikasi || 'CBT Simulasi TKA Sekolah';
   TKA.wh = (k, def) => TKA.warnaValid(S.setting['wh_' + k]) || def;
   // Warna login dan menu samping lewat variabel CSS agar langsung berlaku di semua halaman.
@@ -190,7 +187,7 @@
     const ua = navigator.userAgent;
     if (/iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'Di iPhone atau iPad: ketuk ikon Bagikan di Safari, lalu pilih Tambah ke Layar Utama.';
     if (/android/i.test(ua)) return 'Di Android: buka menu browser (titik tiga), lalu pilih Tambahkan ke layar utama atau Instal aplikasi.';
-    if (/edg|chrome|chromium/i.test(ua)) return 'Di komputer: klik ikon pasang di bilah alamat, atau menu titik tiga lalu pilih Instal Simulasi TKA.';
+    if (/edg|chrome|chromium/i.test(ua)) return 'Di komputer: klik ikon pasang di bilah alamat, atau menu titik tiga lalu pilih Instal ' + TKA.judulApp() + '.';
     if (/safari/i.test(ua)) return 'Di Mac: pilih menu File lalu Tambahkan ke Dock.';
     return 'Untuk memasang di komputer, gunakan Chrome atau Edge.';
   }
@@ -264,12 +261,12 @@
 
   // ------------------------------------------------------------ kerangka
   // Saklar menu guru (Pengaturan Sistem → Menu guru). Nilai '0' = nonaktif.
-  const MENU_GURU = { 'paket-ujian': 'menu_paket_guru', 'jadwal': 'menu_jadwal_guru', 'pengawasan': 'menu_jadwal_guru', 'soal': 'menu_soal_guru' };
+  const MENU_GURU = { 'paket-ujian': 'menu_paket_guru', 'jadwal': 'menu_jadwal_guru', 'pengawasan': 'menu_jadwal_guru', 'soal': 'menu_soal_guru', 'remedial': 'menu_remedial' };
   TKA.menuGuruOff = function (key) { return !!(key && S.user && S.user.peran === 'guru' && S.setting && String(S.setting[key]) === '0'); };
   const NAV = {
     siswa: [['beranda', 'home', 'Beranda'], ['paket', 'assignment', 'Daftar Paket'], ['riwayat', 'history', 'Riwayat'], ['bantuan', 'help', 'Bantuan']],
-    guru: [['dashboard', 'dashboard', 'Dashboard'], ['soal', 'quiz', 'Bank Soal'], ['paket-ujian', 'inventory_2', 'Paket Ujian'], ['jadwal', 'event', 'Jadwal Ujian'], ['monitoring', 'monitor_heart', 'Monitoring Live'], ['laporan', 'analytics', 'Laporan & Analisis']],
-    admin: [['dashboard', 'dashboard', 'Dashboard'], ['pengguna', 'group', 'Manajemen Pengguna'], ['pengaturan-guru', 'manage_accounts', 'Pengaturan Guru & Pengawas'], ['cetak', 'id_card', 'Cetak Kartu & Data Pengguna'], ['kelas-mapel', 'school', 'Kelas Mapel & Ruang'], ['soal', 'quiz', 'Bank Soal'], ['paket-ujian', 'inventory_2', 'Paket Ujian'], ['jadwal', 'event', 'Jadwal Ujian'], ['monitoring', 'monitor_heart', 'Monitoring Live'], ['laporan', 'analytics', 'Laporan & Analisis'], ['pengaturan', 'settings', 'Pengaturan Sistem']]
+    guru: [['dashboard', 'dashboard', 'Dashboard'], ['soal', 'quiz', 'Bank Soal'], ['paket-ujian', 'inventory_2', 'Paket Ujian'], ['jadwal', 'event', 'Jadwal Ujian'], ['monitoring', 'monitor_heart', 'Monitoring Live'], ['remedial', 'fact_check', 'Remedial'], ['laporan', 'analytics', 'Laporan & Analisis']],
+    admin: [['dashboard', 'dashboard', 'Dashboard'], ['remedial', 'fact_check', 'Remedial'], ['pengguna', 'group', 'Manajemen Pengguna'], ['pengaturan-guru', 'manage_accounts', 'Pengaturan Guru & Pengawas'], ['cetak', 'id_card', 'Cetak Kartu & Data Pengguna'], ['kelas-mapel', 'school', 'Kelas Mapel & Ruang'], ['soal', 'quiz', 'Bank Soal'], ['paket-ujian', 'inventory_2', 'Paket Ujian'], ['jadwal', 'event', 'Jadwal Ujian'], ['monitoring', 'monitor_heart', 'Monitoring Live'], ['laporan', 'analytics', 'Laporan & Analisis'], ['pengaturan', 'settings', 'Pengaturan Sistem']]
   };
   function ensureShell() {
     const role = S.user.peran, app = document.getElementById('app');
@@ -392,42 +389,6 @@
     };
     const del = h.$('#fdel');
     if (del) del.onclick = async () => { try { const body = { hapus: true }; if (!self) body.id = u.id; await A.call('pengguna.foto', body); done(''); } catch (e) { U.err(e); } };
-    // Guru mengatur sendiri kelas yang diajarnya (dipakai untuk membatasi jadwal ujian). Pilihan berupa chip.
-    if (self && S.user.peran === 'guru') {
-      const kelasAll = (S.boot && S.boot.kelas) || [];
-      const sel = new Set(String((S.boot && S.boot.profil && S.boot.profil.kelas_ajar) || '').split(',').filter(Boolean));
-      let awal = Array.from(sel).sort().join(',');
-      const blok = document.createElement('div'); blok.className = 'card flat soft col g12 mt16 kajar';
-      const ringkas = () => { const n = sel.size; return n ? n + ' kelas dipilih' : 'Belum ada kelas dipilih'; };
-      const gambar = () => {
-        const box = blok.querySelector('#kchips');
-        box.innerHTML = kelasAll.length ? kelasAll.map(k => { const on = sel.has(k.id_kelas); return '<button type="button" class="kchip' + (on ? ' on' : '') + '" data-kid="' + esc(k.id_kelas) + '" aria-pressed="' + on + '">' + (on ? I('check', 'sm') : '') + esc(k.nama_kelas) + '</button>'; }).join('') : '<p class="sm muted">Belum ada kelas di data master.</p>';
-        blok.querySelector('#kringkas').textContent = ringkas();
-        const sudahBeda = Array.from(sel).sort().join(',') !== awal;
-        const tb = blok.querySelector('#kajarsv'); tb.classList.toggle('off', !sudahBeda);
-      };
-      blok.innerHTML = '<div class="row sp"><h4>Kelas yang saya ajar</h4><span class="sm muted" id="kringkas"></span></div>' +
-        '<p class="xs muted" style="margin-top:-6px">Ketuk kelas untuk memilih atau membatalkan. Jadwal ujian hanya dapat dibuat untuk kelas yang dipilih.</p>' +
-        '<div class="kchips" id="kchips"></div>' +
-        '<div class="row sp wrap"><button class="btn ghost sm" type="button" id="kclr">Kosongkan</button><button class="btn sm" type="button" id="kajarsv">' + I('save', 'sm') + 'Simpan kelas</button></div>';
-      h.el.querySelector('.mdl-b').appendChild(blok);
-      blok.querySelector('#kchips').addEventListener('click', e => {
-        const b = e.target.closest('[data-kid]'); if (!b) return;
-        const id = b.dataset.kid; sel.has(id) ? sel.delete(id) : sel.add(id); gambar();
-      });
-      blok.querySelector('#kclr').onclick = () => { sel.clear(); gambar(); };
-      blok.querySelector('#kajarsv').onclick = async () => {
-        const ids = Array.from(sel);
-        const btn = blok.querySelector('#kajarsv'); btn.disabled = true;
-        try {
-          await A.call('guru.kelas', { kelas_ajar: ids });
-          S.boot.profil.kelas_ajar = ids.join(','); awal = ids.slice().sort().join(',');
-          U.toast('Kelas yang diajar disimpan.', 'ok'); gambar();
-        } catch (e) { U.err(e); }
-        finally { btn.disabled = false; }
-      };
-      gambar();
-    }
   };
   TKA.actions.foto_me = () => TKA.fotoModal(S.user, true);
   TKA.actions.l_role = el => loginForm(el.dataset.r);

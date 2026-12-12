@@ -317,7 +317,8 @@
         const SW2 = (k, l, tip) => '<label class="row g12" style="align-items:flex-start"><span class="sw" style="margin-top:2px"><input type="checkbox" data-i="a_sv" data-k="' + k + '"' + (val[k] !== '0' ? ' checked' : '') + '><i></i></span><span><b class="sm">' + l + '</b><br><span class="xs muted">' + tip + '</span></span></label>';
         return '<div class="col g16">' +
           SW2('menu_paket_guru', 'Menu Paket Ujian', 'Jika nonaktif, menu Paket Ujian disembunyikan dari guru dan guru tidak dapat membuka atau mengubah paket.') +
-          SW2('menu_jadwal_guru', 'Menu Jadwal Ujian dan Jadwal Pengawasan', 'Jika nonaktif, menu Jadwal Ujian dan Jadwal Pengawasan disembunyikan dari guru dan guru tidak dapat membuat atau mengubah jadwal.') +
+          SW2('menu_remedial', 'Menu Remedial', 'Jika nonaktif, menu Remedial disembunyikan dari guru dan guru tidak dapat membuat jadwal remedial. Admin tetap dapat membukanya.') +
+          SW2('menu_jadwal_guru', 'Menu Jadwal Ujian', 'Jika nonaktif, menu Jadwal Ujian disembunyikan dan guru tidak dapat membuat atau mengubah jadwal. Pengawasan tetap tampil di Dashboard dan Monitoring Live.') +
           SW2('menu_soal_guru', 'Menu Bank Soal', 'Jika nonaktif, menu Bank Soal disembunyikan dari guru dan guru tidak dapat menambah, mengubah, atau menghapus soal. Soal yang sudah ada tetap dapat dipilih saat menyusun paket.') +
           '<span class="hint">Admin tetap dapat mengelola semua menu. Perubahan berlaku setelah disimpan.</span></div>';
       }
@@ -351,8 +352,6 @@
           '<div><h3>Halaman login dan menu samping</h3><span class="xs muted">Berlaku untuk semua peran.</span></div>' +
           WARNA('warna_login', 'Halaman login', 'Latar bagian atas halaman masuk.', TKA.TEMA.bawaan) +
           WARNA('warna_sidebar', 'Menu samping (sidebar)', 'Latar menu samping guru dan admin.', TKA.TEMA.bawaan) +
-          '<div class="mt8"><h3>Dashboard guru</h3><span class="xs muted">Saklar mematikan tampilan. Judul dan ikon bisa diganti; ikon berupa nama Material Symbols atau URL gambar https. Untuk kartu biru, warna mengatur latarnya; untuk lainnya, warna mengatur ikon.</span></div>' +
-          baris +
           '<div><h3>Jendela Daftar Hadir</h3><span class="xs muted">Warna header, tombol Simpan, dan ikon status pada jendela Daftar Hadir.</span></div>' + whBaris + '<div><button class="btn sec sm" data-a="a_tema_reset">' + I('restart_alt', 'sm') + 'Kembalikan bawaan</button></div>' +
           '<div style="margin-top:20px"><h3>Manifest Android</h3><span class="xs muted">Unduh berkas manifest.json dengan nama aplikasi dan warna halaman login yang tersimpan. Ganti berkas frontend/manifest.json di GitHub, lalu pasang ulang aplikasi di Android.</span></div>' +
           '<div><button class="btn brand sm" data-a="a_manifest_unduh">' + I('download', 'sm') + 'Unduh manifest.json</button></div></div>';
