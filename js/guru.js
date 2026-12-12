@@ -157,7 +157,7 @@
         daftar = jd.filter(j => j.selesai >= now).sort((a, b) => a.mulai - b.mulai).slice(0, 3);
         judul = 'Ujian mendatang';
       }
-      // Satu baris per jadwal (sesi). Ruang dan pengawasnya ditulis per ruang di dalam sel yang sama.
+      // Kartu jadwal: data dan aturan tetap sama (ruang sesuai pengawas, maks. 2 pengawas per ruang)
       const namaGuru = {};
       ((S.boot && S.boot.guru) || []).forEach(g => { namaGuru[g.id] = g.nama; });
       const sesiRuang = j => {
@@ -169,17 +169,22 @@
           return { ruang: (j.ruang_nama || [])[i] || r, pengawas: semua.slice(0, 2), saya: semua.indexOf(saya()) > -1 };
         }).filter(x => x.saya);
       };
-      const baris = j => {
+      const kartuJadwal = j => {
         const st = (j.mulai <= now && now <= j.selesai) ? 'live' : (j.mulai > now ? 'akan' : 'selesai');
         const label = { live: 'Berlangsung', akan: 'Akan datang', selesai: 'Selesai' }[st];
         const ruangPengawas = sesiRuang(j).map(sr => {
           const nama = sr.pengawas.map(id => namaGuru[id] || 'Pengawas tidak aktif').join(', ') || '—';
           return '<div class="dgx-rp"><b>' + esc(sr.ruang) + '</b><span>' + esc(nama) + '</span></div>';
         }).join('');
-        return '<tr><td class="sm" style="white-space:nowrap">' + U.jam(j.mulai) + ' – ' + U.jam(j.selesai) + '</td>' +
-          '<td>' + esc(j.mapel) + '<div class="xs muted">' + esc(j.paket) + '</div></td>' +
-          '<td>' + ruangPengawas + '</td>' +
-          '<td><span class="dgx-st dgx-' + st + '">' + label + '</span></td></tr>';
+        return '<div class="dgx-card' + (st === 'live' ? ' live' : '') + '">' +
+          '<span class="dgx-tag dgx-' + st + '">' + label + '</span>' +
+          '<div class="dgx-ch">' + esc(TGL_PANJANG(j.mulai)) + '</div>' +
+          '<div class="dgx-ct">' + esc(j.mapel) + ' · ' + esc(j.paket) + '</div>' +
+          '<div class="dgx-ruang">' + ruangPengawas + '</div>' +
+          '<div class="dgx-wak">' +
+            '<div class="dgx-wi"><span class="dgx-ico in">' + U.i('login') + '</span><div><small>Masuk</small><b>' + U.jam(j.mulai) + '</b></div></div>' +
+            '<div class="dgx-wo"><div><small>Keluar</small><b>' + U.jam(j.selesai) + '</b></div><span class="dgx-ico out">' + U.i('logout') + '</span></div>' +
+          '</div></div>';
       };
 
       const banner = live
@@ -190,7 +195,7 @@
       c.root.innerHTML = U.pageHead('Halo, ' + esc(String(S.user.nama).split(',')[0]), 'Ringkasan hari ini.') +
         banner +
         '<section class="dgx-sec"><h3>' + judul + '</h3>' +
-          (daftar.length ? '<div class="tw"><table><thead><tr><th>Jam</th><th>Mapel</th><th>Ruang dan pengawas</th><th>Status</th></tr></thead><tbody>' + daftar.slice(0, 2).map(baris).join('') + '</tbody></table></div>'
+          (daftar.length ? '<div class="dgx-cards">' + daftar.slice(0, 2).map(kartuJadwal).join('') + '</div>'
             : '<p class="dgx-kosong">Belum ada jadwal.</p>') +
         '</section>';
     };

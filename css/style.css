@@ -808,3 +808,25 @@ html:has(.and),body:has(.and){height:100%;overflow:hidden;overscroll-behavior:no
 .dgx-rp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:2px 0}
 .dgx-rp b{white-space:nowrap}
 .dgx-rp span{color:var(--muted);font-size:13px}
+
+/* Kartu jadwal dashboard (gaya daftar jadwal kehadiran) */
+.dgx-cards{display:grid;gap:12px}
+.dgx-card{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;overflow:hidden}
+.dgx-card.live{border:1.5px solid #2563eb}
+.dgx-tag{position:absolute;top:0;right:16px;border-radius:0 0 10px 10px;padding:4px 12px;font-size:12px;font-weight:600;color:#fff}
+.dgx-tag.dgx-live{background:#2563eb}
+.dgx-tag.dgx-akan{background:#f59e0b}
+.dgx-tag.dgx-selesai{background:#94a3b8}
+.dgx-ch{font-size:13px;color:var(--muted);margin-bottom:4px;padding-right:110px}
+.dgx-ct{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:10px}
+.dgx-ruang .dgx-rp{display:block;margin-bottom:6px}
+.dgx-ruang .dgx-rp b{display:block;font-size:14px;color:var(--ink)}
+.dgx-ruang .dgx-rp span{font-size:13px;color:var(--muted)}
+.dgx-wak{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.dgx-wi,.dgx-wo{display:flex;align-items:center;gap:10px}
+.dgx-wo{text-align:right}
+.dgx-wi small,.dgx-wo small{display:block;font-size:12px;color:var(--muted)}
+.dgx-wi b,.dgx-wo b{font-size:15px;color:var(--ink)}
+.dgx-ico{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none}
+.dgx-ico.in{background:#eff6ff;color:#2563eb}
+.dgx-ico.out{background:#fef2f2;color:#dc2626}
