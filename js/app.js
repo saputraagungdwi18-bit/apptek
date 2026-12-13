@@ -269,7 +269,7 @@
     const sw = role === 'siswa';
     $('#lform').innerHTML =
       '<div class="field"><label for="lu">' + (sw ? 'NISN' : (S.role === 'guru' ? 'NIP' : 'Username')) + '</label><div class="inpw">' + I(sw ? 'badge' : 'person') +
-      '<input id="lu" class="input" ' + (sw ? 'inputmode="numeric" maxlength="10" placeholder="10 digit NISN"' : S.role === 'guru' ? 'inputmode="numeric" maxlength="18" placeholder="8–18 digit NIP"' : 'placeholder="Username"') + ' autocomplete="username" autocapitalize="none" spellcheck="false"></div></div>' +
+      '<input id="lu" class="input" ' + (sw ? 'inputmode="numeric" maxlength="10" placeholder="8–10 digit NISN"' : S.role === 'guru' ? 'inputmode="numeric" maxlength="18" placeholder="8–18 digit NIP"' : 'placeholder="Username"') + ' autocomplete="username" autocapitalize="none" spellcheck="false"></div></div>' +
       '<div class="field"><label for="lp">Kata sandi</label><div class="inpw">' + I('lock') + '<input id="lp" class="input" type="password" placeholder="Kata sandi" autocomplete="current-password"><button class="ibtn" type="button" data-a="l_eye" aria-label="Tampilkan sandi">' + I('visibility') + '</button></div></div>' +
       '<button class="btn lg block" id="lgo" data-a="l_go">Masuk ' + I('arrow_forward') + '</button>';
     lerr('');
@@ -279,7 +279,7 @@
   async function doLogin() {
     const u = $('#lu').value.trim(), p = $('#lp').value, btn = $('#lgo');
     if (!u || !p) return lerr('Isi ' + (S.role === 'siswa' ? 'NISN' : 'username') + ' dan kata sandi.');
-    if (S.role === 'siswa' && !/^\d{10}$/.test(u)) return lerr('NISN terdiri dari 10 digit angka.');
+    if (S.role === 'siswa' && !/^\d{8,10}$/.test(u)) return lerr('NISN terdiri dari 8–10 digit angka.');
     if (S.role === 'guru' && !/^\d{8,18}$/.test(u)) return lerr('NIP terdiri dari 8–18 digit angka.');
     // Animasi loading saat Masuk (siswa, guru/pengawas, admin): tombol berkilau + spinner + titik berjalan
     btn.disabled = true; btn.classList.add('loading');
@@ -301,7 +301,7 @@
 
   // ------------------------------------------------------------ kerangka
   // Saklar menu guru (Pengaturan Sistem → Menu guru). Nilai '0' = nonaktif.
-  const MENU_GURU = { 'paket-ujian': 'menu_paket_guru', 'jadwal': 'menu_jadwal_guru', 'pengawasan': 'menu_jadwal_guru', 'soal': 'menu_soal_guru', 'remedial': 'menu_remedial' };
+  const MENU_GURU = { 'paket-ujian': 'menu_paket_guru', 'jadwal': 'menu_jadwal_guru', 'soal': 'menu_soal_guru', 'remedial': 'menu_remedial' };
   TKA.menuGuruOff = function (key) { return !!(key && S.user && S.user.peran === 'guru' && S.setting && String(S.setting[key]) === '0'); };
   const NAV = {
     siswa: [['beranda', 'home', 'Beranda'], ['paket', 'assignment', 'Daftar Paket'], ['riwayat', 'history', 'Riwayat'], ['bantuan', 'help', 'Bantuan']],
@@ -321,7 +321,7 @@
         '<nav class="bnav">' + links.map(l => '<a href="#/' + l[0] + '" data-nav="' + l[0] + '">' + I(l[1]) + '<span>' + l[2].replace('Daftar ', '') + '</span></a>').join('') + '</nav>';
     } else {
       const sub = role === 'admin' ? 'Panel Administrator' : 'Portal Guru & Pengawas';
-      app.innerHTML = '<aside class="side" id="side"><div class="brand">' + U.logoEl(S.setting.logo_url, '38px') + '<div>' + esc(TKA.judulApp()) + '<small>' + sub + '</small></div></div>' +
+      app.innerHTML = '<aside class="side' + (S.user && S.user.peran === 'admin' ? ' side-adm' : '') + '" id="side"><div class="brand">' + U.logoEl(S.setting.logo_url, '38px') + '<div>' + esc(TKA.judulApp()) + '<small>' + sub + '</small></div></div>' +
         '<nav>' + links.map(l => '<a href="#/' + l[0] + '" data-nav="' + l[0] + '">' + I(l[1]) + '<span>' + l[2] + '</span></a>').join('') + '</nav>' +
         '<div class="foot"><button data-a="logout">' + I('logout') + 'Keluar</button></div></aside><div class="scrim" id="scrim" data-a="menu"></div>' +
         '<div class="stf"><div class="sbar"><button class="ibtn menu" data-a="menu" aria-label="Menu">' + I('menu') + '</button><span class="sbar-logo">' + U.logoEl(S.setting.logo_url, '32px') + '</span><div class="grow"><b>' + esc(nm) + '</b><span class="sm muted hm2"> · ' + esc(S.setting.tahun_ajaran || '') + '</span></div>' +
@@ -385,7 +385,7 @@
     '<ol class="col g8" style="padding-left:18px;margin:0"><li>Gunakan akun sendiri. Jangan membagikan NISN, kata sandi, atau token sesi.</li><li>Kerjakan secara mandiri; dilarang bekerja sama atau membuka sumber lain.</li><li>Selama ujian, jangan berpindah tab/aplikasi atau keluar dari layar penuh. Pelanggaran dicatat, dan setelah batas tertentu sesi <b>dikunci</b> sampai pengawas membukanya.</li><li>Jawaban tersimpan otomatis. Bila koneksi terputus, tetap kerjakan; jawaban dikirim ulang saat tersambung.</li><li>Ujian berakhir otomatis saat waktu habis. Tekan <b>Selesai & Kumpulkan</b> bila sudah yakin.</li></ol>', footer: '<button class="btn" data-a="m_close">Mengerti</button>' });
   TKA.actions.h_bantuan = () => {
     const wa = String(S.setting.wa_proktor || '').replace(/\D/g, '');
-    U.modal({ title: 'Bantuan', body: '<div class="col g16"><div><h4>Tidak bisa masuk?</h4><p class="sm muted">Pastikan NISN 10 digit dan kata sandi sesuai kartu peserta. Setelah 5 kali salah, akun terkunci sementara; minta pengawas/admin mereset.</p></div>' +
+    U.modal({ title: 'Bantuan', body: '<div class="col g16"><div><h4>Tidak bisa masuk?</h4><p class="sm muted">Pastikan NISN 8–10 digit dan kata sandi sesuai kartu peserta. Setelah 5 kali salah, akun terkunci sementara; minta pengawas/admin mereset.</p></div>' +
       '<div><h4>Token sesi ujian</h4><p class="sm muted">Token diberikan pengawas di ruang ujian. Isi token saat Anda menekan Mulai pada ujian terjadwal.</p></div>' +
       '<div><h4>Layar terkunci saat ujian?</h4><p class="sm muted">Panggil pengawas. Pengawas akan memberi kode 6 karakter atau membuka kunci langsung. Waktu selama terkunci tidak mengurangi jatah Anda.</p></div>' +
       (wa ? '<a class="btn ok" target="_blank" rel="noopener" href="https://wa.me/' + wa + '">' + I('chat') + 'Hubungi pengawas via WhatsApp</a>' : '') + '</div>', footer: '<button class="btn" data-a="m_close">Tutup</button>' });

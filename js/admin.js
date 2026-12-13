@@ -11,18 +11,64 @@
   // ============================================================ DASHBOARD ADMIN
   TKA.route('admin', 'dashboard', function (c) {
     c.live();
-    let logs = [], alive = true; // alive = false setelah pindah halaman, agar panggilan yang tertunda tidak menimpa halaman baru
+    let logs = [], alive = true;
+    const PALET = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#64748b', '#ec4899'];
+    const kelasNama = {};
+    ((S.boot && S.boot.kelas) || []).forEach(k => { kelasNama[k.id_kelas] = k.nama_kelas; });
+    const kpi = (ic, v, l, note, cls) => '<div class="fd-kpi"><div><div class="v">' + v + '</div><div class="l">' + l + '</div>' +
+      (note ? '<div class="xs muted" style="margin-top:6px">' + note + '</div>' : '') + '</div><div class="ic' + (cls ? ' ' + cls : '') + '">' + I(ic) + '</div></div>';
     const draw = () => {
       if (!alive) return;
-      const b = S.boot || {}, h = b.hitung || {}, u = b.ujian || {}, sy = b.sistem || {};
-      c.root.innerHTML = U.pageHead('Dashboard administrator', 'Ringkasan sekolah, ujian berlangsung, dan kesehatan sistem.', '<button class="btn sec" data-a="a_nu" data-p="siswa">' + I('person_add') + 'Siswa</button><button class="btn sec" data-a="a_nu" data-p="guru">' + I('person_add') + 'Guru</button><a class="btn" href="#/jadwal?baru=1">' + I('event') + 'Sesi ujian baru</a>') +
-        '<div class="grid gs4 mb16 statrow">' + U.stat('groups', U.rb(h.siswa || 0), 'Total siswa') + U.stat('badge', h.guru || 0, 'Guru / pengawas') + U.stat('school', h.kelas || 0, 'Kelas · ' + (h.mapel || 0) + ' mapel') + U.stat('lock', h.terkunci_akun || 0, 'Akun terkunci', h.terkunci_akun ? 'bad' : '') + '</div>' +
-        '<div class="grid g3 mb16" style="align-items:start"><div class="card"><div class="row sp mb8"><h4>Ujian berlangsung</h4>' + (u.berlangsung ? '<span class="badge ok"><span class="dot pulse"></span> LIVE</span>' : U.badge('Tidak ada', 'neu')) + '</div><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div><div class="stat"><div class="n">' + (u.bekerja || 0) + '</div></div><div class="xs muted">Aktif mengerjakan</div></div><div><div class="n" style="font-size:26px;font-weight:700;color:' + (u.terkunci ? 'var(--danger)' : 'inherit') + '">' + (u.terkunci || 0) + '</div><a class="xs b" href="#/monitoring">Sesi terkunci →</a></div><div><div class="n" style="font-size:26px;font-weight:700">' + (u.terjadwal || 0) + '</div><div class="xs muted">Terjadwal</div></div></div><a class="btn sec sm mt16" href="#/monitoring">' + I('monitor_heart', 'sm') + 'Buka monitoring</a></div>' +
-        '<div class="card"><h4 class="mb8">Konten</h4><div class="row sp sm"><span class="muted">Soal</span><b>' + U.rb(h.soal || 0) + '</b></div><div class="row sp sm mt8"><span class="muted">Paket ujian</span><b>' + (h.paket || 0) + '</b></div><div class="row sp sm mt8"><span class="muted">Akun nonaktif</span><b>' + (h.nonaktif || 0) + '</b></div></div>' +
-        '<div class="card"><h4 class="mb8">Sistem</h4><div class="row sp sm"><span class="muted">Versi</span><b>' + esc(sy.versi || '') + '</b></div><div class="row sp sm mt8"><span class="muted">Eksekusi hari ini (perkiraan)</span><b>' + U.rb(sy.eksekusi_hari_ini || 0) + '</b></div><div class="row sp sm mt8"><span class="muted">Cache</span><span class="badge ok">Aktif</span></div></div></div>' +
-        '<div class="card pad0"><div class="card-h"><h4>Aktivitas terbaru</h4><a class="sm b" href="#/pengaturan?t=audit">Log audit →</a></div><ul class="feed" style="padding:0 20px">' + (logs.length ? logs.map(l => '<li><b>' + esc(l.user) + '</b> <span class="muted">· ' + esc(l.aksi) + '</span><span class="xs muted" style="float:right">' + U.rel(l.ts) + '</span></li>').join('') : '<li class="muted">Belum ada aktivitas.</li>') + '</ul></div>';
+      const b = S.boot || {}, h = b.hitung || {}, u = b.ujian || {};
+      const us = D.peek('users') || [];
+      const peran = { siswa: 0, guru: 0, admin: 0 }, perKelas = {};
+      if (us.length) us.forEach(x => {
+        if (peran[x.peran] !== undefined) peran[x.peran]++;
+        if (x.peran === 'siswa') { const k = x.id_kelas || '-'; perKelas[k] = (perKelas[k] || 0) + 1; }
+      });
+      else { peran.siswa = h.siswa || 0; peran.guru = h.guru || 0; peran.admin = h.admin || 0; }
+      const totalAkun = (peran.siswa + peran.guru + peran.admin) || 1;
+      const warna = { siswa: '#2563eb', guru: '#10b981', admin: '#f59e0b' };
+      const nama = { siswa: 'Siswa', guru: 'Guru & pengawas', admin: 'Administrator' };
+      let acc = 0;
+      const segmen = ['siswa', 'guru', 'admin'].map(k => { const p = peran[k] / totalAkun * 100, awal = acc; acc += p; return warna[k] + ' ' + awal.toFixed(2) + '% ' + acc.toFixed(2) + '%'; }).join(', ');
+      const donut = '<div class="fd-donut" style="background:conic-gradient(' + segmen + ')"><span><b style="font-size:22px">' + U.rb(totalAkun) + '</b><br><small class="muted">akun</small></span></div>';
+      const legenda = ['siswa', 'guru', 'admin'].map(k => '<div><span><i style="background:' + warna[k] + '"></i>' + nama[k] + '</span><b>' + U.rb(peran[k]) + '</b></div>').join('');
+
+      const kelasList = Object.keys(perKelas).map(k => ({ n: perKelas[k], nama: kelasNama[k] || (k === '-' ? 'Tanpa kelas' : k) })).sort((x, y) => y.n - x.n).slice(0, 8);
+      const maxK = kelasList.length ? kelasList[0].n : 1;
+      const bars = kelasList.length ? '<div class="fd-bars">' + kelasList.map((k, i) => '<div class="fd-bar" title="' + esc(k.nama) + ': ' + k.n + ' siswa"><i style="height:' + Math.max(4, Math.round(k.n / maxK * 100)) + '%;background:' + PALET[i % PALET.length] + '"></i><small>' + esc(k.nama) + '</small></div>').join('') + '</div>' : '<p class="muted sm">Belum ada data siswa per kelas.</p>';
+      const totSiswa = peran.siswa || 1;
+      const progres = kelasList.length ? '<div class="fd-pr">' + kelasList.map((k, i) => '<div class="r"><span class="sm">' + esc(k.nama) + '</span><div class="t"><b style="width:' + Math.round(k.n / totSiswa * 100) + '%;background:' + PALET[i % PALET.length] + '"></b></div><span class="sm b">' + Math.round(k.n / totSiswa * 100) + '%</span></div>').join('') + '</div>' : '<p class="muted sm">Belum ada data.</p>';
+
+      const feed = logs.length ? logs.map(l => '<li><b>' + esc(l.user) + '</b> <span class="muted">· ' + esc(l.aksi) + '</span><span class="xs muted" style="float:right">' + U.rel(l.ts) + '</span></li>').join('') : '<li class="muted">Belum ada aktivitas.</li>';
+
+      c.root.innerHTML = '<div class="fd-head"><div><h2>Selamat datang, ' + esc(String(S.user.nama).split(',')[0]) + '</h2><p class="sm muted">Ringkasan sekolah dan ujian.</p></div>' +
+        '<div class="row g8"><span class="badge neu">' + esc(new Date(A.now()).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '</span>' +
+        '<button class="btn sec" data-a="a_nu" data-p="siswa">' + I('person_add') + 'Siswa</button></div></div>' +
+        '<div class="fd-kpis">' +
+          kpi('groups', U.rb(h.siswa || 0), 'Total siswa', (h.nonaktif || 0) + ' akun nonaktif') +
+          kpi('badge', U.rb(h.guru || 0), 'Guru & pengawas', '') +
+          kpi('quiz', U.rb(h.soal || 0), 'Soal di bank', (h.paket || 0) + ' paket ujian') +
+          kpi('lock', U.rb(h.terkunci_akun || 0), 'Akun terkunci', h.terkunci_akun ? 'Perlu ditinjau' : 'Aman', h.terkunci_akun ? 'bad' : 'ok') +
+        '</div>' +
+        '<div class="fd-row">' +
+          '<div class="fd-card"><h4>Komposisi akun</h4>' + donut + '<div class="fd-leg">' + legenda + '</div></div>' +
+          '<div class="fd-card"><h4>Siswa per kelas</h4>' + bars + '</div>' +
+          '<div class="fd-card"><h4>Sebaran siswa</h4>' + progres + '</div>' +
+        '</div>' +
+        '<div class="fd-row" style="grid-template-columns:1fr 1fr">' +
+          '<div class="fd-card"><div class="row sp mb8"><h4>Ujian berlangsung</h4>' + (u.berlangsung ? '<span class="badge ok"><span class="dot pulse"></span> LIVE</span>' : U.badge('Tidak ada', 'neu')) + '</div>' +
+          '<div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">' +
+            '<div><div style="font-size:22px;font-weight:700">' + (u.bekerja || 0) + '</div><div class="xs muted">Mengerjakan</div></div>' +
+            '<div><div style="font-size:22px;font-weight:700;color:' + (u.terkunci ? 'var(--danger)' : 'inherit') + '">' + (u.terkunci || 0) + '</div><div class="xs muted">Terkunci</div></div>' +
+            '<div><div style="font-size:22px;font-weight:700">' + (u.terjadwal || 0) + '</div><div class="xs muted">Terjadwal</div></div></div>' +
+          '<a class="btn sec sm mt16" href="#/monitoring">' + I('monitor_heart', 'sm') + 'Buka monitoring</a></div>' +
+          '<div class="fd-card"><div class="row sp mb8"><h4>Aktivitas terbaru</h4><a class="sm b" href="#/pengaturan?t=audit">Log audit →</a></div><ul class="feed">' + feed + '</ul></div>' +
+        '</div>';
     };
     draw();
+    D.swr('users', () => { if (alive) draw(); }).catch(() => {});
     const load = () => A.call('audit.list', { limit: 8 }, { read: true }).then(j => { if (alive) { logs = j.log; draw(); } }).catch(() => {});
     load();
     const t = setInterval(() => { if (!document.hidden) { TKA.refreshBoot().then(draw).catch(() => {}); load(); } }, 20000);
@@ -40,6 +86,14 @@
       const f = filt(), per = 20, pg = f.slice((UF.page - 1) * per, UF.page * per), cn = p => list.filter(u => !p || u.peran === p).length;
       $('#utabs').innerHTML = [['', 'Semua'], ['siswa', 'Siswa'], ['guru', 'Guru'], ['admin', 'Administrator']].map(t => '<button class="tab' + (UF.tab === t[0] ? ' on' : '') + '" data-a="a_utab" data-t="' + t[0] + '">' + t[1] + ' <span class="muted">' + cn(t[0]) + '</span></button>').join('');
       $('#ubody').innerHTML = pg.length ? '<div class="tw"><table><thead><tr><th style="width:36px"><input type="checkbox" class="chk" data-a="a_uall"></th><th>Nama</th><th>Peran</th><th class="hm">Kelas / mapel</th><th class="hm">Ruang</th><th>Status</th><th></th></tr></thead><tbody>' + pg.map(u => '<tr><td><input type="checkbox" class="chk" data-a="a_usel" data-id="' + u.id + '"' + (UF.sel.has(u.id) ? ' checked' : '') + '></td><td><div class="row g8"><span class="avatar fotobtn" data-a="a_ufoto" data-id="' + u.id + '" role="button" aria-label="Ubah foto" style="cursor:pointer">' + U.fotoEl(u, 32) + '</span><div><b>' + esc(u.nama) + '</b><div class="xs muted mono">' + esc(u.username) + '</div></div></div></td><td>' + U.badge(PRN[u.peran][0], PRN[u.peran][1]) + '</td><td class="sm hm">' + (u.peran === 'siswa' ? esc(u.kelas || '-') : u.peran === 'guru' ? esc(String(u.id_mapel || '').split(',').filter(Boolean).map(mapelNm).join(', ') || 'Semua mapel') : '—') + '</td><td class="sm hm">' + (u.peran === 'siswa' ? esc(u.ruang || '—') : '—') + '</td><td>' + U.badge(u.status, USB[u.status]) + '</td><td class="tr"><span class="acts"><button class="ibtn" data-a="a_ured" data-id="' + u.id + '" title="Reset kata sandi">' + I('key') + '</button><button class="ibtn" data-a="a_uedit" data-id="' + u.id + '" title="Ubah">' + I('edit') + '</button><button class="ibtn dng" data-a="a_udel" data-id="' + u.id + '" title="Hapus">' + I('delete') + '</button></span></td></tr>').join('') + '</tbody></table></div>' + U.pager(f.length, UF.page, per, 'a_up') : U.empty('group_off', 'Tidak ada pengguna', 'Ubah filter atau tambah pengguna baru.');
+      UF.lastFilt = f; // daftar hasil filter terakhir, dipakai aksi pilih di luar fungsi halaman
+      // Sinkronkan kotak "pilih semua" dengan pilihan di halaman ini (centang penuh / sebagian / kosong)
+      const pgIds = pg.map(u => u.id), terpilihPg = pgIds.filter(id => UF.sel.has(id)).length;
+      const hd = $('#ubody input[data-a=a_uall]');
+      if (hd) { hd.checked = pgIds.length > 0 && terpilihPg === pgIds.length; hd.indeterminate = terpilihPg > 0 && terpilihPg < pgIds.length; }
+      if (f.length) $('#ubody').insertAdjacentHTML('afterbegin', '<div class="row sp wrap" style="padding:10px 14px;gap:8px"><span class="sm muted">' + (UF.sel.size ? '<b>' + UF.sel.size + '</b> akun dipilih' : 'Belum ada akun dipilih') + '</span><span class="row" style="gap:8px">' +
+        (f.length > pgIds.length ? '<button type="button" class="btn sec sm" data-a="a_upilih_semua">Pilih semua ' + f.length + ' akun</button>' : '') +
+        (UF.sel.size ? '<button type="button" class="btn sec sm" data-a="a_uhapus_pilih">Batal pilih</button>' : '') + '</span></div>');
       const bar = $('#ubulk'); bar.classList.toggle('hide', !UF.sel.size); bar.querySelector('b').textContent = UF.sel.size;
     };
     c.root.innerHTML = U.pageHead('Manajemen pengguna', 'Akun siswa, guru, dan administrator.', '<button class="btn sec" data-a="a_uimp">' + I('upload_file') + 'Import</button><button class="btn sec" data-a="a_laporan">' + I('table_chart') + 'Laporan</button><button class="btn" data-a="a_nu" data-p="siswa">' + I('person_add') + 'Tambah pengguna</button>') +
@@ -55,7 +109,9 @@
   act.a_utab = el => { UF.tab = el.dataset.t; UF.page = 1; redraw(); };
   act.a_up = el => { UF.page = Number(el.dataset.p); redraw(); };
   act.a_usel = el => { el.checked ? UF.sel.add(el.dataset.id) : UF.sel.delete(el.dataset.id); redraw(); };
-  act.a_uall = el => { U.$$('[data-a=a_usel]').forEach(b => { el.checked ? UF.sel.add(b.dataset.id) : UF.sel.delete(b.dataset.id); }); redraw(); };
+  act.a_uall = el => { const pg = (UF.lastFilt || []).slice((UF.page - 1) * 20, UF.page * 20); pg.forEach(u => { el.checked ? UF.sel.add(u.id) : UF.sel.delete(u.id); }); redraw(); };
+  act.a_upilih_semua = () => { (UF.lastFilt || []).forEach(u => UF.sel.add(u.id)); redraw(); };
+  act.a_uhapus_pilih = () => { UF.sel.clear(); redraw(); };
   const uget = id => (TKA._ul ? TKA._ul() : D.peek('users') || []).filter(u => u.id === id)[0];
   act.a_uedit = el => userForm(uget(el.dataset.id));
   async function refreshUsers() { D.invalidate('users'); await D.fetch('users'); if (TKA._ud) { TKA.go('pengguna'); } }
@@ -66,11 +122,11 @@
     const h = U.modal({ title: edit ? 'Ubah pengguna' : 'Tambah pengguna', body:
       '<div class="col g16"><div class="field"><label>Peran</label><select class="select" id="fpr"' + (edit ? ' disabled' : '') + '>' + U.opt([['siswa', 'Siswa'], ['guru', 'Guru / Pengawas'], ['admin', 'Administrator']], peran) + '</select></div>' +
       '<div class="field"><label>Nama lengkap</label><input class="input" id="fnm" value="' + esc(u ? u.nama : '') + '"></div>' +
-      '<div class="field"><label id="flu">' + (peran === 'siswa' ? 'NISN (10 digit)' : peran === 'guru' ? 'NIP (8–18 digit)' : 'Username') + '</label><input class="input mono" id="fus" value="' + esc(u ? u.username : '') + '"' + (edit ? ' disabled' : '') + ' maxlength="30"></div>' +
+      '<div class="field"><label id="flu">' + (peran === 'siswa' ? 'NISN (8–10 digit)' : peran === 'guru' ? 'NIP (8–18 digit)' : 'Username') + '</label><input class="input mono" id="fus" value="' + esc(u ? u.username : '') + '"' + (edit ? ' disabled' : '') + ' maxlength="30"></div>' +
       '<div class="field" id="fkl"><label>Kelas</label><select class="select" id="fkls">' + U.opt(kelasOpt(), u ? u.id_kelas : '', 'Pilih kelas') + '</select></div>' +
       '<div class="field" id="fru"><label>Ruang <span class="muted">(opsional)</span></label><select class="select" id="frua">' + U.opt(M().ruang.map(r => [r.id_ruang, r.nama_ruang]), u ? u.id_ruang || '' : '', 'Tanpa ruang') + '</select><span class="hint">Ruang hanya untuk siswa.</span></div>' +
       '<div class="field" id="fmp"><label>Mata pelajaran yang diampu</label><div class="sel-list" style="max-height:140px">' + mp.map(m => '<label><input type="checkbox" class="chk" value="' + m.id_mapel + '"' + (cur.indexOf(m.id_mapel) > -1 ? ' checked' : '') + '>' + esc(m.nama_mapel) + '</label>').join('') + '</div><span class="hint">Kosong = semua mapel.</span></div>' +
-      '<div class="field"><label>' + (edit ? 'Kata sandi baru (opsional)' : 'Kata sandi (opsional)') + '</label><input class="input" id="fpw" placeholder="Siswa & guru: angka saja. Kosongkan = sama dengan NISN/NIP" autocomplete="new-password"></div>' +
+      '<div class="field"><label>' + (edit ? 'Kata sandi baru (opsional)' : 'Kata sandi (opsional)') + '</label><input class="input" id="fpw" placeholder="Siswa: 8–10 angka. Guru: 6–20 angka. Kosongkan = sama dengan NISN/NIP" autocomplete="new-password"></div>' +
       (edit ? '<div class="field"><label>Status</label><select class="select" id="fst">' + U.opt([['Aktif', 'Aktif'], ['Nonaktif', 'Nonaktif'], ['Terkunci', 'Terkunci']], u.status) + '</select></div>' : '') + '</div>',
       footer: '<button class="btn sec" data-a="m_close">Batal</button><button class="btn" data-a="a_usave">' + I('save') + 'Simpan</button>' });
     const sync = () => { const p = h.$('#fpr').value; h.$('#fkl').classList.toggle('hide', p !== 'siswa'); h.$('#fru').classList.toggle('hide', p !== 'siswa'); h.$('#fmp').classList.toggle('hide', p !== 'guru'); h.$('#flu').textContent = p === 'siswa' ? 'NISN (10 digit)' : p === 'guru' ? 'NIP (8–18 digit)' : 'Username'; };

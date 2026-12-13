@@ -856,3 +856,70 @@ html:has(.and),body:has(.and){height:100%;overflow:hidden;overscroll-behavior:no
   .kv-tbl .kv-sel{font-size:16px;padding:10px 4px;border:1px solid #d6d3e8;border-radius:12px;background:#fff}
   .kv-sec{margin-top:10px}
 }
+
+/* ---- Dashboard admin (tata letak baru) ---- */
+.fd-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.fd-head h2{font-size:24px;margin:0 0 4px}
+.fd-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.fd-kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.fd-kpi .v{font-size:28px;font-weight:700;color:var(--ink)}
+.fd-kpi .l{font-size:13px;color:var(--muted);margin-top:2px}
+.fd-kpi .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#eff6ff;color:#2563eb;flex:none}
+.fd-kpi .ic.ok{background:#ecfdf5;color:#059669}
+.fd-kpi .ic.bad{background:#fef2f2;color:#dc2626}
+.fd-row{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:16px;margin-bottom:16px}
+.fd-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+.fd-card h4{margin:0 0 12px;font-size:15px}
+.fd-donut{width:170px;height:170px;border-radius:50%;margin:6px auto 16px;display:grid;place-items:center;position:relative}
+.fd-donut::after{content:'';position:absolute;inset:24px;background:#fff;border-radius:50%}
+.fd-donut span{position:relative;z-index:1;text-align:center}
+.fd-leg{display:grid;gap:10px;font-size:14px}
+.fd-leg div{display:flex;justify-content:space-between;align-items:center}
+.fd-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+.fd-bars{height:220px;display:flex;align-items:flex-end;gap:10px;padding-top:8px}
+.fd-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.fd-bar i{display:block;width:70%;border-radius:10px 10px 4px 4px;min-height:4px}
+.fd-bar small{font-size:11px;color:var(--muted);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fd-pr{display:grid;gap:14px}
+.fd-pr .r{display:grid;grid-template-columns:110px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:13px}
+.fd-pr .t{height:8px;background:#eef2f7;border-radius:99px;overflow:hidden}
+.fd-pr .t b{display:block;height:100%;border-radius:99px}
+@media(max-width:1000px){.fd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fd-row{grid-template-columns:1fr !important}}
+@media(max-width:560px){.fd-kpis{gap:10px}.fd-kpi .v{font-size:22px}.fd-pr .r{grid-template-columns:90px minmax(0,1fr) 38px}}
+
+/* ---- Menu samping admin: gaya terang seperti dashboard modern ---- */
+.side-adm{background:#fff;color:#475569;border-right:1px solid #eceff5}
+.side-adm .brand{color:#0f172a;border-bottom:1px solid #eceff5}
+.side-adm .brand small{color:#94a3b8}
+.side-adm nav{padding:16px 14px}
+.side-adm nav::before{content:'MENU';display:block;font-size:11px;font-weight:700;letter-spacing:.08em;color:#94a3b8;padding:0 12px 10px}
+.side-adm nav a{color:#475569;opacity:1;border-left:0;border-radius:12px;font-weight:600;padding:11px 14px}
+.side-adm nav a:hover{background:#f1f5f9;opacity:1}
+.side-adm nav a.on{background:var(--brand-side,#2563eb);color:#fff;opacity:1;border-left-color:transparent}
+.side-adm .foot{border-top:1px solid #eceff5}
+.side-adm .foot button{color:#475569;opacity:1}
+
+/* ---- Halaman Jadwal pengawasan: kartu responsif (HP satu kolom, desktop dua kolom) ---- */
+.pw-tabs{display:inline-flex;background:#f1f5f9;border-radius:12px;padding:4px;margin:0 0 16px;gap:4px}
+.pw-tabs button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font:inherit;font-weight:600;color:#64748b;cursor:pointer}
+.pw-tabs button.on{background:#fff;color:#0f172a;box-shadow:0 1px 4px rgba(15,23,42,.08)}
+.pw-list{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:900px){.pw-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}
+.pw-card{display:grid;grid-template-columns:84px minmax(0,1fr);background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.pw-card.live{border-color:#2563eb;box-shadow:0 0 0 1px #2563eb,0 6px 18px rgba(37,99,235,.12)}
+.pw-tgl{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f8fafc;border-right:1px dashed #cbd5e1;padding:14px 6px;text-align:center}
+.pw-tgl b{font-size:28px;line-height:1;color:#0f172a}
+.pw-tgl span{font-size:12px;font-weight:700;letter-spacing:.08em;color:#2563eb;text-transform:uppercase;margin-top:6px}
+.pw-tgl small{font-size:12px;color:#64748b;margin-top:2px}
+.pw-isi{padding:14px 16px;min-width:0;display:grid;gap:12px}
+.pw-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pw-kode{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;color:#0f172a;font-size:15px;letter-spacing:.02em}
+.pw-row{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.pw-row small{display:block;font-size:12px;color:#64748b}
+.pw-row b{display:block;font-size:14px;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pw-row .sub{font-size:13px;color:#64748b;margin-top:2px;word-break:break-word}
+.pw-ico{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;background:#eff6ff;color:#2563eb}
+.pw-ico.ruang{background:#fdf2f8;color:#db2777}
+.pw-ico.mapel{background:#f5f3ff;color:#7c3aed}
+.pw-ico.waktu{background:#ecfeff;color:#0891b2}
+@media(max-width:420px){.pw-card{grid-template-columns:68px minmax(0,1fr)}.pw-tgl b{font-size:22px}.pw-isi{padding:12px}}
