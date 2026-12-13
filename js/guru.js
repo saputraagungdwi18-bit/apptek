@@ -132,6 +132,8 @@
 
   TKA.route('guru', 'dashboard', function (c) {
     let hidup = true;
+    let mtTab = 'semua';
+    TKA._mtSet = t => { mtTab = t; if (TKA._mtDraw) TKA._mtDraw(); };
     const saya = () => S.user.id;
     let jadwalData = null;
     const semuaJadwal = () => jadwalData || (S.boot && S.boot.jadwal) || [];
@@ -169,36 +171,44 @@
           return { ruang: (j.ruang_nama || [])[i] || r, pengawas: semua.slice(0, 2), saya: semua.indexOf(saya()) > -1 };
         }).filter(x => x.saya);
       };
-      const kartuJadwal = j => {
-        const st = (j.mulai <= now && now <= j.selesai) ? 'live' : (j.mulai > now ? 'akan' : 'selesai');
-        const lbl = { live: 'Berlangsung', akan: 'Akan datang', selesai: 'Selesai' }[st];
-        const tg = new Date(j.mulai);
-        const bulan = tg.toLocaleDateString('id-ID', { month: 'short' });
-        const ruangHtml = sesiRuang(j).map(sr => {
-          const nama = sr.pengawas.map(id => namaGuru[id] || 'Pengawas tidak aktif').join(' dan ') || '—';
-          return '<div class="pw-row"><span class="pw-ico ruang">' + I('meeting_room') + '</span><div><small>Ruang</small><b>' + esc(sr.ruang) + '</b><div class="sub">Pengawas: ' + esc(nama) + '</div></div></div>';
-        }).join('');
-        return '<article class="pw-card' + (st === 'live' ? ' live' : '') + '">' +
-          '<div class="pw-tgl"><b>' + tg.getDate() + '</b><span>' + esc(bulan) + '</span><small>' + tg.getFullYear() + '</small></div>' +
-          '<div class="pw-isi"><div class="pw-head"><span class="pw-kode">' + esc(j.kode) + '</span><span class="dgx-st dgx-' + st + '">' + lbl + '</span></div>' +
-            '<div class="pw-row"><span class="pw-ico mapel">' + I('menu_book') + '</span><div><small>Mata pelajaran</small><b>' + esc(j.mapel) + '</b><div class="sub">' + esc(j.paket) + '</div></div></div>' +
-            ruangHtml +
-            '<div class="pw-row"><span class="pw-ico waktu">' + I('schedule') + '</span><div><small>Waktu</small><b>' + U.jam(j.mulai) + ' – ' + U.jam(j.selesai) + '</b></div></div>' +
-          '</div></article>';
+      const orangOf = j => Array.from(new Set(sesiRuang(j).reduce((acc, sr) => acc.concat(sr.pengawas), [])));
+      const inisOf = id => (namaGuru[id] || '?').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+      const stOf = j => (j.mulai <= now && now <= j.selesai) ? 'live' : (j.mulai > now ? 'akan' : 'selesai');
+      const LBL = { live: 'Berlangsung', akan: 'Akan datang', selesai: 'Selesai' };
+      const awalH = new Date(now); awalH.setHours(0, 0, 0, 0);
+      const akhirH = awalH.getTime() + 86400000;
+      const semuaHari = diawasiList().filter(j => j.mulai < akhirH);
+      const totalHari = semuaHari.length;
+      const selesaiHari = semuaHari.filter(j => j.selesai < now).length;
+      const liveN = semuaHari.filter(j => stOf(j) === 'live').length;
+      const ruangOf = j => sesiRuang(j).map(sr => sr.ruang).join(' · ') || '—';
+      const tampil = daftar.slice(0, 2);
+      const kartuTl = j => {
+        const st = stOf(j), orang = orangOf(j);
+        const av = orang.slice(0, 2).map((id, k) => '<span class="tl2-av"' + (k ? ' style="margin-left:-8px"' : '') + '>' + esc(inisOf(id)) + '</span>').join('');
+        return '<div class="tl2-row"><div class="tl2-hr">' + U.jam(j.mulai) + '</div>' +
+          '<div class="tl2-card' + (st === 'live' ? ' live' : '') + '">' +
+          '<div class="tl2-top"><span class="tl2-ico">' + I('menu_book') + '</span><div class="tl2-avs">' + av + '</div></div>' +
+          '<b class="tl2-t">' + esc(j.mapel) + ' · ' + esc(j.paket) + '</b>' +
+          '<div class="tl2-m">' + I('meeting_room', 'sm') + '<span>' + esc(ruangOf(j)) + '</span></div>' +
+          '<div class="tl2-f"><span class="tl2-st ' + st + '">' + LBL[st] + '</span><span class="tl2-jam">' + U.jam(j.mulai) + ' – ' + U.jam(j.selesai) + '</span></div>' +
+          '</div></div>';
       };
-
-      const banner = live
-        ? '<a class="dgx-live" href="#/monitoring"><span class="dgx-dot"></span><div><b>Ujian sedang berlangsung</b><span>' + esc(live.paket) + ' · ' + esc(live.kode) + '</span></div>' + U.i('chevron_right') + '</a>'
-        : '<p class="dgx-idle">Tidak ada ujian berlangsung saat ini.</p>';
-
-
-      c.root.innerHTML = U.pageHead('Halo, ' + esc(String(S.user.nama).split(',')[0]), 'Ringkasan hari ini.') +
-        banner +
-        '<section class="dgx-sec"><h3>' + judul + '</h3>' +
-          (daftar.length ? '<div class="pw-list">' + daftar.slice(0, 2).map(kartuJadwal).join('') + '</div>'
-            : '<p class="dgx-kosong">Belum ada jadwal.</p>') +
-        '</section>';
+      const hari = new Date(now), dow = (hari.getDay() + 6) % 7, senin = new Date(hari);
+      senin.setDate(hari.getDate() - dow);
+      const namaHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+      const minggu = namaHari.map((nm, i) => { const d = new Date(senin); d.setDate(senin.getDate() + i); return '<div class="tl2-day' + (d.toDateString() === hari.toDateString() ? ' on' : '') + '"><small>' + nm + '</small><b>' + d.getDate() + '</b></div>'; }).join('');
+      const bulanTahun = hari.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      c.root.innerHTML = '<div class="tl2-wrap">' +
+        '<div class="tl2-head"><div><h2>Jadwal</h2><p>' + esc(bulanTahun) + '</p></div>' +
+        '<div class="tl2-acts"><a class="tl2-stats" href="#/monitoring">Monitoring</a><a class="tl2-plus" href="#/laporan" aria-label="Laporan">' + I('analytics') + '</a></div></div>' +
+        '<div class="tl2-week">' + minggu + '</div>' +
+        '<div class="tl2-sum">' + totalHari + ' jadwal · ' + liveN + ' berlangsung · ' + selesaiHari + ' selesai</div>' +
+        '<div class="tl2-sec">' + judul + '</div>' +
+        (tampil.length ? '<div class="tl2-tl">' + tampil.map(kartuTl).join('') + '</div>' : '<p class="dgx-kosong">Belum ada jadwal.</p>') +
+        '</div>';
     };
+    TKA._mtDraw = draw;
     draw();
     muatJadwal();
     const t = setInterval(() => { if (!document.hidden) muatJadwal(); }, 30000);
@@ -713,6 +723,7 @@ act.g_ke_paket_baru = () => {
   TKA.route('admin', 'remedial', remedialPage);
 
   act.pw_f = el => { if (TKA._pwF) TKA._pwF(el.dataset.f); };
+  act.mt_tab = el => { if (TKA._mtSet) TKA._mtSet(el.dataset.t); };
   TKA.route('guru', 'pengawasan', function (c) {
     c.live();
     let hidup = true, list = null, filter = 'hari';
@@ -932,6 +943,7 @@ act.g_ke_paket_baru = () => {
   const MF = { q: '', st: '', kelas: '' };
   TKA.route(ST, 'monitoring', function (c) {
     c.live();
+    c.root.classList.remove('lap-page'); c.root.classList.add('mon-page');
     let sel = c.q.get('j') || '', data = null, timer = null, stop = false, err = 0;
     const statusOf = s => { if (s.status === 'Berjalan') return A.now() - s.aktif > 90000 ? 'Tidak aktif' : 'Mengerjakan'; return s.status; };
     const BD = { 'Mengerjakan': 'ok', 'Tidak aktif': 'warn', 'Terkunci': 'bad', 'Selesai': 'info', 'Belum mulai': 'neu' };
@@ -1075,6 +1087,7 @@ act.g_ke_paket_baru = () => {
   // ============================================================ LAPORAN & ANALISIS
   let LS = { paket: '', kelas: '', q: '', sort: 'skor' };
   TKA.route(ST, 'laporan', function (c) {
+    c.root.classList.remove('mon-page'); c.root.classList.add('lap-page');
     let rep = null, lapPkt = null, lapKelas = null;
     const kelasLaporan = () => lapKelas || [];
     const draw = () => {

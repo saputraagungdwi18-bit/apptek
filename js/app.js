@@ -321,7 +321,7 @@
         '<nav class="bnav">' + links.map(l => '<a href="#/' + l[0] + '" data-nav="' + l[0] + '">' + I(l[1]) + '<span>' + l[2].replace('Daftar ', '') + '</span></a>').join('') + '</nav>';
     } else {
       const sub = role === 'admin' ? 'Panel Administrator' : 'Portal Guru & Pengawas';
-      app.innerHTML = '<aside class="side' + (S.user && S.user.peran === 'admin' ? ' side-adm' : '') + '" id="side"><div class="brand">' + U.logoEl(S.setting.logo_url, '38px') + '<div>' + esc(TKA.judulApp()) + '<small>' + sub + '</small></div></div>' +
+      app.innerHTML = '<aside class="side' + (S.user && S.user.peran === 'admin' ? ' side-adm' : (S.user && S.user.peran === 'guru' ? ' side-guru' : '')) + '" id="side"><div class="brand">' + U.logoEl(S.setting.logo_url, '38px') + '<div>' + esc(TKA.judulApp()) + '<small>' + sub + '</small></div></div>' +
         '<nav>' + links.map(l => '<a href="#/' + l[0] + '" data-nav="' + l[0] + '">' + I(l[1]) + '<span>' + l[2] + '</span></a>').join('') + '</nav>' +
         '<div class="foot"><button data-a="logout">' + I('logout') + 'Keluar</button></div></aside><div class="scrim" id="scrim" data-a="menu"></div>' +
         '<div class="stf"><div class="sbar"><button class="ibtn menu" data-a="menu" aria-label="Menu">' + I('menu') + '</button><span class="sbar-logo">' + U.logoEl(S.setting.logo_url, '32px') + '</span><div class="grow"><b>' + esc(nm) + '</b><span class="sm muted hm2"> · ' + esc(S.setting.tahun_ajaran || '') + '</span></div>' +
@@ -369,7 +369,7 @@
     U.$$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === sec || (sec === 'hasil' && a.dataset.nav === 'riwayat')));
     if (S.user.peran === 'guru') U.$$('[data-nav]').forEach(a => { a.style.display = TKA.menuGuruOff(MENU_GURU[a.dataset.nav]) ? 'none' : ''; });
     const side = $('#side'); if (side) { side.classList.remove('open'); $('#scrim').classList.remove('open'); }
-    const root = $('#view'); root.dataset.live = '';
+    const root = $('#view'); root.dataset.live = ''; root.classList.remove('mon-page', 'lap-page');
     if (!m.def.full) window.scrollTo(0, 0);
     try {
       const c = await m.def.fn({ root: root, params: m.params, path: path, q: q, go: TKA.go, live: () => { root.dataset.live = '1'; } });
