@@ -686,7 +686,16 @@ act.g_ke_paket_baru = () => {
       const tabel = tampil.length
         ? '<div class="tw"><table><thead><tr><th></th><th>Siswa</th><th>Kelas</th><th>Mapel / Paket</th><th>Nilai</th><th>Status</th></tr></thead><tbody>' + baris + '</tbody></table></div>'
         : U.empty('task_alt', 'Tidak ada siswa di bawah KKM', S.user.peran === 'admin' ? 'Belum ada nilai di bawah KKM untuk paket yang sudah dikerjakan.' : 'Daftar hanya memuat siswa dari kelas dan mapel yang Anda ajar. Hubungi admin untuk mengatur kelas ajar dan mapel Anda.', '') + (diag ? '<div class="xs muted" style="text-align:center;padding:0 16px 16px">Penelusuran: ' + diag.total + ' siswa di bawah KKM · ' + diag.lolosMapel + ' sesuai mapel · ' + diag.lolosKelas + ' sesuai kelas ajar. Kelas ajar terbaca: ' + (diag.kelasAjar.join(', ') || 'kosong') + ' · Mapel terbaca: ' + (diag.mapel.join(', ') || 'kosong') + '.</div>' : '');
-      const pilihan = paket.map(p => '<option value="' + esc(p.id_paket) + '" data-durasi="' + Number(p.durasi || 60) + '"' + (p.id_paket === pakVal ? ' selected' : '') + '>' + esc(p.nama) + ' · ' + esc(mapelNm(p.id_mapel)) + '</option>').join('');
+      // Hanya paket yang dikerjakan siswa di bawah KKM pada daftar ini; paket terpilih otomatis
+      // Paket diambil dari data siswa remedial, sehingga tetap tampil walau menu Paket Ujian disembunyikan
+      const pakRel = [], pakSudah = {};
+      tampil.forEach(r => { const id = String(r.id_paket); if (!pakSudah[id]) { pakSudah[id] = true; pakRel.push({ id_paket: r.id_paket, nama: r.paket, id_mapel: r.id_mapel, durasi: r.durasi }); } });
+      if (!pakRel.some(p => String(p.id_paket) === String(pakVal))) {
+        const dariPilih = rows.filter(r => pilih.has(r.id_siswa)).map(r => String(r.id_paket));
+        const kandidat = dariPilih.find(id => pakRel.some(p => String(p.id_paket) === id)) || (pakRel[0] && String(pakRel[0].id_paket)) || '';
+        pakVal = kandidat;
+      }
+      const pilihan = pakRel.map(p => '<option value="' + esc(p.id_paket) + '" data-durasi="' + Number(p.durasi || 60) + '"' + (String(p.id_paket) === String(pakVal) ? ' selected' : '') + '>' + esc(p.nama) + ' · ' + esc(mapelNm(p.id_mapel)) + '</option>').join('');
       const form = '<div class="card mt16"><h3>Jadwal remedial</h3><span class="sm muted">Dipilih: <b>' + pilih.size + '</b> siswa</span>' +
         '<div class="row g12 wrap mt16"><div class="field" style="flex:1 1 220px"><label>Paket remedial</label><select id="rmPaket" class="select">' + pilihan + '</select></div>' +
         '<div class="field" style="flex:1 1 220px"><label>Waktu mulai</label><input id="rmMulai" type="datetime-local" class="input" value="' + mulaiVal + '"></div></div>' +

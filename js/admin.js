@@ -98,7 +98,7 @@
     };
     c.root.innerHTML = U.pageHead('Manajemen pengguna', 'Akun siswa, guru, dan administrator.', '<button class="btn sec" data-a="a_uimp">' + I('upload_file') + 'Import</button><button class="btn sec" data-a="a_laporan">' + I('table_chart') + 'Laporan</button><button class="btn" data-a="a_nu" data-p="siswa">' + I('person_add') + 'Tambah pengguna</button>') +
       '<div class="tabs mb16" id="utabs"></div><div class="card pad0"><div class="filters"><div class="grow"><input class="input" placeholder="Cari nama atau NISN/username…" data-i="a_uf" data-k="q" data-ev="input" value="' + esc(UF.q) + '"></div><select class="select" data-i="a_uf" data-k="kelas">' + U.opt(kelasOpt(), UF.kelas, 'Semua kelas') + '</select><select class="select" data-i="a_uf" data-k="st">' + U.opt([['Aktif', 'Aktif'], ['Nonaktif', 'Nonaktif'], ['Terkunci', 'Terkunci']], UF.st, 'Semua status') + '</select></div>' +
-      '<div id="ubulk" class="row sp wrap sm hide" style="padding:10px 16px;background:var(--soft)"><span><b>0</b> dipilih</span><div class="row g8"><button class="btn sec sm" data-a="a_ub" data-o="reset">' + I('key', 'sm') + 'Reset sandi + kartu</button><button class="btn sec sm" data-a="a_ub" data-o="aktif">Aktifkan</button><button class="btn sec sm" data-a="a_ub" data-o="nonaktif">Nonaktifkan</button><button class="btn dsec sm" data-a="a_ub" data-o="hapus">Hapus</button></div></div><div id="ubody">' + U.skel(6, 44) + '</div></div>';
+      '<div id="ubulk" class="row sp wrap sm hide" style="padding:10px 16px;background:var(--soft)"><span><b>0</b> dipilih</span><div class="row g8"><button class="btn sec sm" data-a="a_ub" data-o="reset">' + I('key', 'sm') + 'Reset sandi + kartu</button><button class="btn sec sm" data-a="a_ub" data-o="aktif">Aktifkan</button><button class="btn sec sm" data-a="a_ub" data-o="nonaktif">Nonaktifkan</button><button class="btn sec sm" data-a="a_ub" data-o="ruang">' + I('meeting_room', 'sm') + 'Ubah ruang</button><button class="btn dsec sm" data-a="a_ub" data-o="hapus">Hapus</button></div></div><div id="ubody">' + U.skel(6, 44) + '</div></div>';
     TKA._ud = draw; TKA._ul = () => list;
     D.swr('users', v => { list = v; draw(); }).catch(e => { $('#ubody').innerHTML = U.empty('error', 'Gagal memuat', e.message); });
     draw();
@@ -153,8 +153,30 @@
   };
   act.a_ured = async el => { const u = uget(el.dataset.id); if (!(await U.confirm('Reset kata sandi <b>' + esc(u.nama) + '</b>? Sandi lama tidak berlaku lagi dan perangkatnya akan keluar.', { ok: 'Reset' }))) return; const j = await A.call('user.bulk', { ids: [u.id], op: 'reset' }); await refreshUsers(); showKartu(j.kartu, 'Kata sandi baru'); };
   act.a_udel = async el => { const u = uget(el.dataset.id); if (!(await U.confirm('Hapus akun <b>' + esc(u.nama) + '</b>?', { danger: true, ok: 'Hapus' }))) return; const j = await A.call('user.delete', { ids: [u.id] }); await refreshUsers(); U.toast(j.dihapus ? 'Akun dihapus.' : j.dilewati[0], j.dihapus ? 'ok' : 'warn', 5000); };
+  act.a_ub_ruang = async el => {
+    const h = TKA._ubH, rid = h && h.$('#ubRuang').value;
+    if (!rid) return U.toast('Pilih ruang tujuan.', 'warn');
+    const ids = TKA._ubIds || [], rg = (M().ruang || []).find(r => r.id_ruang === rid) || {};
+    el.disabled = true;
+    try {
+      let n = 0;
+      for (let i = 0; i < ids.length; i += 100) { const j = await A.call('user.bulk', { ids: ids.slice(i, i + 100), op: 'ruang', id_ruang: rid }); n += j.n || 0; }
+      h.close(); UF.sel.clear(); await refreshUsers();
+      U.toast(n + ' siswa dipindah ke ruang ' + (rg.nama_ruang || '') + '.', 'ok');
+    } catch (e) { el.disabled = false; U.err(e); }
+  };
   act.a_ub = async el => {
     const ids = Array.from(UF.sel), o = el.dataset.o; if (!ids.length) return;
+    if (o === 'ruang') {
+      const rg = M().ruang || [];
+      if (!rg.length) return U.toast('Belum ada ruang. Tambahkan ruang lebih dulu.', 'warn');
+      TKA._ubIds = ids;
+      TKA._ubH = U.modal({ title: 'Ubah ruang siswa', sub: ids.length + ' siswa dipilih', body:
+        '<div class="field"><label>Ruang tujuan</label><select class="select" id="ubRuang">' + U.opt(rg.map(r => [r.id_ruang, r.nama_ruang]), '', 'Pilih ruang…') + '</select></div>' +
+        '<p class="sm muted mt8">Hanya siswa yang dipilih yang pindah ruang. Akun guru dan admin tidak terpengaruh.</p>',
+        footer: '<button class="btn sec" data-a="m_close">Batal</button><button class="btn" data-a="a_ub_ruang">Terapkan</button>' });
+      return;
+    }
     if (o === 'hapus') { if (!(await U.confirm('Hapus <b>' + ids.length + '</b> akun?', { danger: true, ok: 'Hapus' }))) return; const j = await A.call('user.delete', { ids: ids }); UF.sel.clear(); await refreshUsers(); return U.toast(j.dihapus + ' dihapus' + (j.dilewati.length ? ', ' + j.dilewati.length + ' dilewati' : ''), j.dilewati.length ? 'warn' : 'ok', 5000); }
     if (o === 'reset' && !(await U.confirm('Reset kata sandi <b>' + ids.length + '</b> akun? Kartu peserta baru akan dibuat.', { ok: 'Reset' }))) return;
     let kartu = []; for (let i = 0; i < ids.length; i += 100) { const j = await A.call('user.bulk', { ids: ids.slice(i, i + 100), op: o }); kartu = kartu.concat(j.kartu || []); }
