@@ -840,7 +840,7 @@ act.g_ke_paket_baru = () => {
     const syncTingkatPaket = () => {
       const sel = h.el.querySelector('#jpk'); if (!sel) return;
       const ruangMode = (h.el.querySelector('input[name=jmode]:checked') || {}).value === 'ruang';
-      const tk = {}; U.$$('#jkl input:checked', h.el).forEach(i => { const k = M().kelas.find(x => x.id_kelas === i.value); if (k) tk[String(k.tingkat || '')] = true; });
+      const tk = {}; U.$$('#jkl input:checked', h.el).forEach(i => { const k = M().kelas.find(x => x.id_kelas === i.value); if (k) { const m = /^\s*(XII|XI|X)(\s|$)/i.exec(String(k.nama_kelas || '')); tk[String(k.tingkat || (m ? m[1].toUpperCase() : ''))] = true; } });
       const ada = Object.keys(tk);
       Array.from(sel.options).forEach(o => {
         const pk = (D.peek('paket') || []).find(p => String(p.id_paket) === o.value);
