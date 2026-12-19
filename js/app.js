@@ -364,6 +364,8 @@
     if (TKA.examActive && path.indexOf('ujian/') !== 0) { location.replace('#/ujian/' + TKA.examActive); return; }
     const m = match(S.user.peran, path) || match(S.user.peran, S.user.peran === 'siswa' ? 'beranda' : 'dashboard');
     ensureShell();
+    // Pemanasan data guru: daftar jadwal, paket, dan laporan diambil lebih dulu agar pindah menu terasa cepat
+    if (S.user.peran === 'guru' && !TKA._pref) { TKA._pref = true; setTimeout(() => { ['jadwal', 'paket'].forEach(n => D.swr(n, () => {}).catch(() => {})); if (TKA.prefetchLap) TKA.prefetchLap(); }, 400); }
     const sec = (path.split('/')[0]) || (S.user.peran === 'siswa' ? 'beranda' : 'dashboard');
     if (S.user.peran === 'guru' && TKA.menuGuruOff(MENU_GURU[sec])) { location.replace('#/dashboard'); return; }
     U.$$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === sec || (sec === 'hasil' && a.dataset.nav === 'riwayat')));

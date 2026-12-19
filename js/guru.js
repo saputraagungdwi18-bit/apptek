@@ -723,6 +723,7 @@ act.g_ke_paket_baru = () => {
   TKA.route('guru', 'remedial', remedialPage);
   TKA.route('admin', 'remedial', remedialPage);
 
+  TKA.prefetchLap = () => A.call('lap.paket', {}, { read: true }).then(j => { TKA._lapCache = { paket: j.paket || [], kelas: j.kelas || [] }; }).catch(() => {});
   act.pw_f = el => { if (TKA._pwF) TKA._pwF(el.dataset.f); };
   act.mt_tab = el => { if (TKA._mtSet) TKA._mtSet(el.dataset.t); };
   TKA.route('guru', 'pengawasan', function (c) {
@@ -959,6 +960,7 @@ act.g_ke_paket_baru = () => {
 
   // ============================================================ MONITORING LIVE
   const MF = { q: '', st: '', kelas: '' };
+  const MON_CACHE = {};
   TKA.route(ST, 'monitoring', function (c) {
     c.live();
     c.root.classList.remove('lap-page'); c.root.classList.add('mon-page');
@@ -990,12 +992,15 @@ act.g_ke_paket_baru = () => {
         const j = await A.call('mon.live', { id_jadwal: sel }, { retry: 0, timeout: 20000 }); err = 0;
         const rebuild = first || !data || !data.jadwal || (j.jadwal && data.jadwal.id_jadwal !== j.jadwal.id_jadwal) || data.daftar.length !== j.daftar.length;
         data = j; sel = j.jadwal ? j.jadwal.id_jadwal : '';
+        MON_CACHE[sel] = j;
         if (rebuild) drawShell(); drawBody();
-      } catch (e) { err++; if (first) c.root.innerHTML = '<div class="card">' + U.empty('error', 'Gagal memuat monitoring', e.message, '<button class="btn mt16" data-a="reload">Coba lagi</button>') + '</div>'; }
+        // Pengambilan awal: siapkan data jadwal lain di daftar agar saat dipilih langsung tampil
+        if (first && !TKA._monPref) { TKA._monPref = true; (data.daftar || []).forEach(d => { if (d.id_jadwal !== sel && !MON_CACHE[d.id_jadwal]) A.call('mon.live', { id_jadwal: d.id_jadwal }, { retry: 0, timeout: 20000 }).then(x => { if (x && x.jadwal) MON_CACHE[x.jadwal.id_jadwal] = x; }).catch(() => {}); }); }
+      } catch (e) { err++; if (first && !data) c.root.innerHTML = '<div class="card">' + U.empty('error', 'Gagal memuat monitoring', e.message, '<button class="btn mt16" data-a="reload">Coba lagi</button>') + '</div>'; }
       if (!stop) timer = setTimeout(() => poll(false), (document.hidden ? 30 : Math.min(60, (data && data.poll) || 10) * (1 + err)) * 1000);
     }
-    c.root.innerHTML = U.skel(4, 90);
-    TKA._mon = { reload: id => { sel = id; MF.kelas = ''; data = null; c.root.innerHTML = U.skel(4, 90); clearTimeout(timer); poll(true); }, body: drawBody, now: () => poll(false) };
+    if (sel && MON_CACHE[sel]) { data = MON_CACHE[sel]; drawShell(); drawBody(); } else c.root.innerHTML = U.skel(4, 90);
+    TKA._mon = { reload: id => { sel = id; MF.kelas = ''; clearTimeout(timer); if (MON_CACHE[id]) { data = MON_CACHE[id]; drawShell(); drawBody(); } else { data = null; c.root.innerHTML = U.skel(4, 90); } poll(!data); }, body: drawBody, now: () => poll(false) };
     poll(true);
     return () => { stop = true; clearTimeout(timer); TKA._mon = null; };
   });
@@ -1106,7 +1111,7 @@ act.g_ke_paket_baru = () => {
   let LS = { paket: '', kelas: '', q: '', sort: 'skor' };
   TKA.route(ST, 'laporan', function (c) {
     c.root.classList.remove('mon-page'); c.root.classList.add('lap-page');
-    let rep = null, lapPkt = null, lapKelas = null;
+    let rep = null, lapPkt = (TKA._lapCache || {}).paket || null, lapKelas = (TKA._lapCache || {}).kelas || null;
     const kelasLaporan = () => lapKelas || [];
     const draw = () => {
       const pk = lapPkt || [];
@@ -1128,7 +1133,7 @@ act.g_ke_paket_baru = () => {
     };
     TKA._ld = draw;
     TKA._lload = async () => { if (!LS.paket) { rep = null; draw(); return; } c.root.style.opacity = .6; try { const j = await A.call('lap.get', { id_paket: LS.paket, id_kelas: LS.kelas }, { read: true }); rep = j; TKA._lrep = j; } catch (e) { U.err(e); } c.root.style.opacity = 1; draw(); };
-    A.call('lap.paket', {}, { read: true }).then(j => { lapPkt = j.paket || []; lapKelas = j.kelas || []; draw(); }).then(() => { if (LS.paket) TKA._lload(); }).catch(U.err); draw();
+    A.call('lap.paket', {}, { read: true }).then(j => { lapPkt = j.paket || []; lapKelas = j.kelas || []; TKA._lapCache = { paket: lapPkt, kelas: lapKelas }; draw(); }).then(() => { if (LS.paket) TKA._lload(); }).catch(U.err); draw();
     return () => { TKA._ld = null; };
   });
   inp.g_lp = el => { LS.paket = el.value; TKA._lload(); };
