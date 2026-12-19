@@ -11,6 +11,8 @@
   // ============================================================ DASHBOARD ADMIN
   TKA.route('admin', 'dashboard', function (c) {
     c.live();
+    // Animasi masuk hanya saat dashboard pertama kali tampil (tidak berulang tiap data diperbarui)
+    c.root.classList.add('fd-enter'); setTimeout(() => c.root.classList.remove('fd-enter'), 1400);
     let logs = [], alive = true;
     const PALET = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#64748b', '#ec4899'];
     const kelasNama = {};
@@ -45,7 +47,7 @@
 
       c.root.innerHTML = '<div class="fd-head"><div><h2>Selamat datang, ' + esc(String(S.user.nama).split(',')[0]) + '</h2><p class="sm muted">Ringkasan sekolah dan ujian.</p></div>' +
         '<div class="row g8"><span class="badge neu">' + esc(new Date(A.now()).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '</span>' +
-        '<button class="btn sec" data-a="a_nu" data-p="siswa">' + I('person_add') + 'Siswa</button></div></div>' +
+        '</div></div>' +
         '<div class="fd-kpis">' +
           kpi('groups', U.rb(h.siswa || 0), 'Total siswa', (h.nonaktif || 0) + ' akun nonaktif') +
           kpi('badge', U.rb(h.guru || 0), 'Guru & pengawas', '') +
