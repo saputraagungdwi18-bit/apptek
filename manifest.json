@@ -1,14 +1,14 @@
 {
-  "name": "Simulasi TKA Sekolah",
-  "short_name": "Simulasi TKA",
-  "description": "Latihan dan simulasi Tes Kemampuan Akademik (TKA) untuk siswa, guru, dan admin sekolah.",
+  "name": "APP TKA SUPABASE",
+  "short_name": "APP TKA SUPABASE",
+  "version": "5.0.0",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f5f7fa",
-  "theme_color": "#1e3a5f",
+  "background_color": "#ac0c59",
+  "theme_color": "#ac0c59",
   "lang": "id",
   "icons": [
     {
@@ -29,13 +29,5 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ],
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
-  "categories": [
-    "education"
-  ],
-  "prefer_related_applications": false
+  ]
 }
